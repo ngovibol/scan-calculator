@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#22262c">
+<title>ម៉ាស៊ីនបូកលេខស្កែន</title>
+<style>
+@font-face{font-family:"Kantumruy Pro";src:url(vendor/kantumruy-pro-khmer-400-normal.woff2) format("woff2");font-weight:400 500;unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC}
+@font-face{font-family:"Kantumruy Pro";src:url(vendor/kantumruy-pro-khmer-700-normal.woff2) format("woff2");font-weight:600 700;unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC}
+/* VOICE everyday tool
+   IDEA a desk adding machine: a housing with a big display and a paper tape that prints each scanned number
+   PICTURE the live total in the display, with the tape of entries under it
+   COLOUR graphite housing, white paper tape, orange accent key, green for success
+   TYPE Kantumruy Pro for everything (Khmer + Latin)
+   LAYOUT one column on phone: display, scan key, tape; on laptop display+keys left, tape right */
+:root{color-scheme:light dark;--bg:light-dark(#e9ebee,#0d0f12);--body:light-dark(#22262c,#191c21);--body2:light-dark(#2d323a,#23272e);--paper:light-dark(#ffffff,#f4f4f1);--pink:#1b1d21;--ink:light-dark(#1b1d21,#e9ebee);--mute:light-dark(#5c6470,#a3abb6);--lcd:#c9e6b8;--lcdink:#14301c;--acc:#ff6a1a;--ok:#1f8a4c;--line:#d9dce1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Kantumruy Pro",system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.1;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.grid{display:grid;gap:20px}
+@media(min-width:820px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.machine{position:sticky;top:16px}}
+.machine{background:var(--body);border-radius:22px;padding:18px;box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 10px 24px rgba(0,0,0,.18);color:#eef0f3}
+.lcd{background:linear-gradient(#d4efc2,var(--lcd));color:var(--lcdink);border-radius:12px;padding:12px 16px 14px;box-shadow:inset 0 3px 8px rgba(0,0,0,.25)}
+.lcd small{display:flex;justify-content:space-between;font-size:14px;opacity:.8}
+.total{font-size:clamp(40px,11vw,64px);font-weight:700;line-height:1.1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.total.bump{animation:bump .35s ease}
+@keyframes bump{40%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.total.bump{animation:none}}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+button,.btn{font:inherit;border:0;border-radius:14px;min-height:48px;padding:10px 12px;cursor:pointer;background:var(--body2);color:#eef0f3;box-shadow:0 3px 0 rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.scan{grid-column:1/-1;background:var(--acc);color:#1a0d04;font-weight:700;font-size:19px;min-height:72px;position:relative}
+.alt{font-size:15px;min-height:52px;line-height:1.3}
+.live{grid-column:1/-1;background:#000;border-radius:14px;overflow:hidden}
+.live video{display:block;width:100%;max-height:52vh;object-fit:cover}
+.liveBar{display:flex;gap:8px;padding:8px}
+.vwrap{position:relative;overflow:hidden}
+.frame{position:absolute;inset:14% 8%;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .2s}
+.live.reading .frame{border-color:var(--acc)}
+.live.done .frame{border-color:#5be38f}
+.pill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:4px 14px;font-size:15px;white-space:nowrap}
+.autoLbl{display:flex;gap:8px;align-items:center;padding:8px 10px 0;font-size:14px;color:#cfd5dc;cursor:pointer}
+.autoLbl input{width:20px;height:20px;accent-color:var(--acc);flex:0 0 auto}
+.liveBar .shoot{flex:1;background:var(--acc);color:#1a0d04;font-weight:700}
+.scan svg{width:30px;height:30px}
+.row2{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.row2 input{flex:1 1 140px;font:inherit;font-size:18px;border-radius:12px;border:2px solid #4a515c;background:#11141a;color:#fff;padding:8px 12px;min-height:48px}
+.row2 button{flex:0 0 auto;background:#3b424d;padding-inline:18px}
+.status{min-height:24px;margin-top:12px;font-size:15px;color:#cfd5dc}
+.status.err{color:#ffb39a}
+.preview{display:none;gap:12px;margin-top:10px;background:#11141a;border-radius:14px;padding:10px;align-items:flex-start}
+.preview.on{display:flex}
+.preview img{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;border-radius:999px;padding:4px 12px;font-size:16px;background:#2f6b47;box-shadow:none}
+.chip.off{background:#3b424d;text-decoration:line-through;opacity:.7}
+.opts{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:15px;color:#cfd5dc}
+.opts label{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--acc)}
+.tape{background:var(--paper);color:var(--pink);border-radius:6px 6px 0 0;padding:16px 18px 24px;box-shadow:0 6px 18px rgba(0,0,0,.12);position:relative;--zz:linear-gradient(135deg,transparent 8px,var(--paper) 0) 0 0/16px 16px repeat-x,linear-gradient(-135deg,transparent 8px,var(--paper) 0) 0 0/16px 16px repeat-x}
+.tape::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:linear-gradient(45deg,var(--paper) 7px,transparent 0) 0 0/14px 10px,linear-gradient(-45deg,var(--paper) 7px,transparent 0) 0 0/14px 10px;background-repeat:repeat-x}
+.tapehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:2px dashed var(--line);padding-bottom:10px;margin-bottom:6px}
+.tapehead h2{font-size:20px;margin:0}
+.tapehead .tools{display:flex;gap:6px;flex-wrap:wrap}
+.tapehead button{background:#eef0f3;color:#1b1d21;box-shadow:none;min-height:40px;font-size:15px;padding:6px 12px;border:1px solid var(--line)}
+.tapehead button.danger{color:#b3261e;border-color:#f1c4c0}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dotted var(--line)}
+li .n{color:#7b828c;font-size:14px;width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+li .src{color:#7b828c;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .v{font-size:20px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+li button{min-height:40px;min-width:40px;padding:0;background:transparent;color:#9aa1ab;box-shadow:none;font-size:22px}
+li button:hover{color:#b3261e}
+li.new{animation:print .5s ease}
+@keyframes print{from{background:#fff4d6}}
+.sum{display:flex;justify-content:space-between;gap:10px;border-top:3px double #1b1d21;margin-top:10px;padding-top:10px;font-size:22px;font-weight:700}
+.sum span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:#7b828c;text-align:center;padding:28px 8px}
+.confirm{display:none;background:#fdecea;color:#5b1410;border-radius:10px;padding:10px;margin:8px 0;gap:8px;align-items:center;flex-wrap:wrap}
+.confirm.on{display:flex}
+.confirm button{min-height:40px;box-shadow:none;font-size:15px}
+.confirm .yes{background:#b3261e;color:#fff}
+.confirm .no{background:#fff;color:#1b1d21;border:1px solid var(--line)}
+.note{font-size:14px;color:var(--mute);margin-top:22px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>ម៉ាស៊ីនបូកលេខស្កែន</h1>
+  <p class="sub">ថតរូបលេខដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីអានលេខខ្មែរ (០-៩) និងលេខឡាតាំង (0-9) ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។</p>
+
+  <div class="grid">
+    <section class="machine" aria-label="ម៉ាស៊ីនគិតលេខ">
+      <div class="lcd">
+        <small><span>សរុប</span><span id="count">០ លេខ</span></small>
+        <div class="total" id="total" aria-live="polite">០</div>
+      </div>
+
+      <div class="keys">
+        <button type="button" class="scan" id="scanBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>
+          <span>ស្កែនលេខដោយកាមេរ៉ា</span>
+        </button>
+        <div class="live" id="live" hidden>
+          <div class="vwrap"><video id="video" playsinline muted autoplay></video><div class="frame"></div><div class="pill" id="pill">កំពុងរង់ចាំ...</div></div>
+          <label class="autoLbl"><input type="checkbox" id="autoScan" checked> ស្កែនស្វ័យប្រវត្តិ (កាន់កាមេរ៉ាឱ្យនឹង វានឹងអាន និងបូកឯង)</label>
+          <div class="liveBar"><button type="button" id="shoot" class="shoot">ថត និងបូក</button><button type="button" id="closeCam">បិទ</button></div>
+        </div>
+        <button type="button" class="alt" id="photoBtn">ថតរូប (កាមេរ៉ាទូរសព្ទ)</button>
+        <button type="button" class="alt" id="galBtn">ជ្រើសរូបពីអាល់ប៊ុម</button>
+        <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+        <input type="file" id="gal" accept="image/*" hidden>
+        <form class="row2" id="manual">
+          <input id="manualIn" inputmode="decimal" autocomplete="off" placeholder="ឬវាយលេខដោយដៃ ឧ. ១២៥០០">
+          <button type="submit">+ បូក</button>
+        </form>
+      </div>
+
+      <div class="status" id="status" aria-live="polite">ចុចប៊ូតុងទឹកក្រូច ដើម្បីបើកកាមេរ៉ា ឬចុច «ថតរូប» / «ជ្រើសរូបពីអាល់ប៊ុម»។</div>
+
+      <div class="preview" id="preview">
+        <img id="thumb" alt="រូបដែលបានថត">
+        <div>
+          <div style="font-size:14px;color:#cfd5dc;margin-bottom:6px" id="pvText">លេខដែលរកឃើញ (ចុចដើម្បីដក/បន្ថែមវិញ)</div>
+          <div class="chips" id="chips"></div>
+        </div>
+      </div>
+
+      <div class="opts">
+        <label><input type="checkbox" id="khmerOut" checked> បង្ហាញជាលេខខ្មែរ</label>
+        <label><input type="checkbox" id="autoAdd" checked> បូកស្វ័យប្រវត្តិ</label>
+      </div>
+    </section>
+
+    <section>
+      <div class="tape">
+        <div class="tapehead">
+          <h2>បញ្ជីលេខ</h2>
+          <div class="tools">
+            <button id="undo" type="button">↶ ត្រឡប់</button>
+            <button id="clear" type="button" class="danger">សម្អាតទាំងអស់</button>
+          </div>
+        </div>
+        <div class="confirm" id="confirm"><span style="flex:1 1 160px">លុបលេខទាំងអស់មែនទេ?</span><button class="yes" id="yes" type="button">លុប</button><button class="no" id="no" type="button">ទេ</button></div>
+        <ol id="list"></ol>
+        <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
+        <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
+      </div>
+      <p class="note">គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+    </section>
+  </div>
+</div>
+
+<script src="vendor/tesseract.min.js"></script>
+<script>
+{
+const KH='០១២៣៤៥៦៧៨៩';
+const $=id=>document.getElementById(id);
+const toLatin=s=>String(s).replace(/[០-៩]/g,d=>KH.indexOf(d));
+const toKh=s=>String(s).replace(/[0-9]/g,d=>KH[d]);
+let items=[];let hist=[];let lastIds=[];
+try{items=JSON.parse(localStorage.getItem('scanTape')||'[]')||[];}catch(e){items=[]}
+let khmer=true;try{khmer=localStorage.getItem('scanKh')!=='0'}catch(e){}
+$('khmerOut').checked=khmer;
+
+function fmt(n){
+  const r=Math.round(n*100)/100;
+  const s=r.toLocaleString('en-US',{maximumFractionDigits:2});
+  return khmer?toKh(s):s;
+}
+function parseNum(raw){
+  let s=toLatin(raw).replace(/[\s​៛$]/g,'');
+  if(!s)return NaN;
+  // 1.234.567 or 1,234,567 => thousands; 12,5 => decimal
+  if(/^-?\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');
+  else if(/^-?\d+,\d{1,2}$/.test(s))s=s.replace(',','.');
+  else s=s.replace(/,/g,'');
+  return /^-?\d*\.?\d+$/.test(s)?Number(s):NaN;
+}
+function save(){try{localStorage.setItem('scanTape',JSON.stringify(items))}catch(e){}}
+function render(fresh=[]){
+  const sum=items.reduce((a,b)=>a+b.v,0);
+  $('total').textContent=fmt(sum);$('total2').textContent=fmt(sum);
+  $('count').textContent=(khmer?toKh(items.length):items.length)+' លេខ';
+  $('empty').hidden=items.length>0;
+  $('list').innerHTML='';
+  items.forEach((it,i)=>{
+    const li=document.createElement('li');if(fresh.includes(it.id))li.className='new';
+    const n=document.createElement('span');n.className='n';n.textContent=khmer?toKh(i+1):i+1;
+    const src=document.createElement('span');src.className='src';src.textContent=it.src==='cam'?'ស្កែន':'វាយដៃ';
+    const v=document.createElement('span');v.className='v';v.textContent=(it.v<0?'':'+ ')+fmt(it.v);
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','លុបលេខនេះ');b.textContent='×';
+    b.onclick=()=>{snap();items=items.filter(x=>x.id!==it.id);save();render();};
+    li.append(n,src,v,b);$('list').append(li);
+  });
+  $('undo').disabled=!hist.length;
+}
+function snap(){hist.push(JSON.stringify(items));if(hist.length>30)hist.shift();}
+function add(vals,src){
+  if(!vals.length)return[];
+  snap();
+  const ids=vals.map(v=>{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);items.push({id,v,src});return id;});
+  save();render(ids);
+  $('total').classList.remove('bump');void $('total').offsetWidth;$('total').classList.add('bump');
+  return ids;
+}
+function status(t,err){$('status').textContent=t;$('status').classList.toggle('err',!!err);}
+
+$('manual').addEventListener('submit',e=>{
+  e.preventDefault();
+  const parts=$('manualIn').value.split(/[+\s]+/).filter(Boolean).map(parseNum);
+  const ok=parts.filter(n=>!isNaN(n));
+  if(!ok.length){status('មិនស្គាល់លេខនេះទេ សូមវាយម្ដងទៀត។',true);return;}
+  add(ok,'hand');$('manualIn').value='';status('បានបូក '+ok.map(fmt).join(' + '));
+});
+$('undo').onclick=()=>{if(!hist.length)return;items=JSON.parse(hist.pop());save();render();status('បានត្រឡប់ក្រោយ។');};
+$('clear').onclick=()=>{if(items.length)$('confirm').classList.add('on');};
+$('no').onclick=()=>$('confirm').classList.remove('on');
+$('yes').onclick=()=>{snap();items=[];save();render();$('confirm').classList.remove('on');$('preview').classList.remove('on');status('បានសម្អាត។ អាចចុច "ត្រឡប់" ដើម្បីយកវិញ។');};
+$('khmerOut').onchange=e=>{khmer=e.target.checked;try{localStorage.setItem('scanKh',khmer?'1':'0')}catch(x){}render();};
+let stream=null;
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('live').hidden=true;clearInterval(loopT);loopT=null;}
+/* auto scan: capture when the view is steady and differs from the last scanned view */
+let loopT=null,busy=false,prevSig=null,lastSig=null,steady=0,lastNums='',lastAt=0;
+const SW=48,SH=36,SN=SW*SH;const sc=document.createElement('canvas');sc.width=SW;sc.height=SH;const sx=sc.getContext('2d',{willReadFrequently:true});
+function sig(){const v=$('video');if(!v.videoWidth)return null;sx.drawImage(v,0,0,SW,SH);const d=sx.getImageData(0,0,SW,SH).data;const g=new Float32Array(SN);let m=0;for(let i=0;i<SN;i++){g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);m+=g[i]}m/=SN;let vr=0;for(let i=0;i<SN;i++){g[i]-=m;vr+=g[i]*g[i]}g.var=vr/SN;return g;}
+/* 0 = identical view, 1 = unrelated view (1 - correlation) */
+const diff=(a,b)=>{if(!a||!b)return 1;let t=0;for(let i=0;i<SN;i++)t+=a[i]*b[i];return 1-t/SN/Math.sqrt((a.var||1)*(b.var||1));};
+function pill(t,cls){$('pill').textContent=t;$('live').classList.remove('reading','done');if(cls)$('live').classList.add(cls);}
+function tick(){
+  if(!stream||busy||!$('autoScan').checked)return;
+  const g=sig();if(!g)return;
+  const motion=diff(g,prevSig);prevSig=g;
+  if(motion>0.12){steady=0;pill('កាន់ឱ្យនឹង...');return;}
+  steady++;
+  if(g.var<15){pill('តម្រង់ទៅលេខ');return;}
+  if(lastSig&&diff(g,lastSig)<0.1){pill('ប្ដូរទៅលេខថ្មី');return;}
+  if(steady<3)return;
+  lastSig=g;grab(true);
+}
+function grab(auto){
+  const v=$('video');if(!v.videoWidth){status('កាមេរ៉ាមិនទាន់រួចរាល់ សូមរង់ចាំបន្តិច។',true);return;}
+  const c=prep(v,true);
+  busy=true;pill(worker?'កំពុងអាន...':'កំពុងរៀបចំ...','reading');
+  handleFile(c,auto).then(n=>{busy=false;steady=0;
+    if((n===0||n===-2)&&auto)lastSig=null;
+    pill(n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n<0?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
+}
+function openPicker(id){try{$(id).click();}catch(e){status('ទូរសព្ទនេះមិនអនុញ្ញាតឱ្យបើកកាមេរ៉ាពីទំព័រនេះទេ។ សូមបើកតំណក្នុង Chrome ឬ Safari ។',true);}}
+$('photoBtn').onclick=()=>openPicker('cam');
+$('galBtn').onclick=()=>openPicker('gal');
+$('scanBtn').onclick=async()=>{
+  if(stream){stopCam();return;}
+  if(!navigator.mediaDevices?.getUserMedia){status('កំពុងបើកកាមេរ៉ាទូរសព្ទ...');openPicker('cam');return;}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    $('video').srcObject=stream;$('live').hidden=false;await $('video').play().catch(()=>{});lastSig=null;prevSig=null;steady=0;clearInterval(loopT);loopT=setInterval(tick,350);
+    status('តម្រង់កាមេរ៉ាទៅលេខ ហើយកាន់ឱ្យនឹង កម្មវិធីនឹងអាន និងបូកដោយស្វ័យប្រវត្តិ។ ប្ដូរទៅក្រដាស/លេខថ្មី ដើម្បីបូកបន្ត។');
+  }catch(e){stream=null;status('មិនអាចបើកកាមេរ៉ាផ្ទាល់បានទេ ('+(e&&e.name||e)+')។ សូមអនុញ្ញាតកាមេរ៉ាក្នុង Chrome ឬប្រើប៊ូតុង «ថតរូប»។',true);}
+};
+$('closeCam').onclick=stopCam;
+$('shoot').onclick=()=>{if(!busy){lastSig=sig();grab(false);}};
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f)handleFile(f);});
+
+let worker=null,ready=null,altW=false,pendKey='';
+function getWorker(){
+  if(!ready){
+    if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
+    ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}})
+      .then(async w=>{worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
+      .catch(e=>{ready=null;throw e;});
+  }
+  return ready;
+}
+getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវិធីអានលេខបានទេ សូមពិនិត្យអ៊ីនធឺណិត ហើយបើកទំព័រម្ដងទៀត។',true));
+
+function extract(text){
+  const t=toLatin(text).replace(/[Oo]/g,'0').replace(/[lI|]/g,'1');
+  const toks=t.match(/-?\d[\d.,]*/g)||[];
+  return toks.map(tok=>{const clean=tok.replace(/[.,]+$/,'');return {t:clean,v:parseNum(clean)};})
+    .filter(o=>isFinite(o.v)&&o.t.replace(/\D/g,'').length<=12);
+}
+function prep(src,crop){
+  const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
+  const cx=crop?w*.08:0,cy=crop?h*.14:0,cw=crop?w*.84:w,ch=crop?h*.72:h;
+  const k=Math.min(2,800/cw);
+  const c=document.createElement('canvas');c.width=Math.round(cw*k);c.height=Math.round(ch*k);
+  const x=c.getContext('2d');x.drawImage(src,cx,cy,cw,ch,0,0,c.width,c.height);
+  return c;
+}
+async function handleFile(f,fromAuto){
+  if(!f)return 0;
+  let img=f;
+  if(f instanceof Blob){$('thumb').src=URL.createObjectURL(f);img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=$('thumb').src;}).catch(()=>null);if(!img){status('រូបនេះមិនអាចប្រើបាន សូមថតម្ដងទៀត។',true);return 0;}}
+  else $('thumb').src=f.toDataURL('image/jpeg',.7);
+  if(!fromAuto){$('chips').innerHTML='';$('pvText').textContent='កំពុងអានលេខ...';$('preview').classList.add('on');}
+  $('shoot').disabled=true;
+  try{
+    if(!fromAuto)status('កំពុងអានលេខពីរូប... សូមរង់ចាំបន្តិច');
+    const w=await getWorker();
+    const r=await w.recognize(f instanceof Blob?prep(img,false):img);
+    const nums=extract(r.data.text||'');
+    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
+    const key=nums.map(n=>n.v).join('|');
+    if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
+    pendKey='';
+    if(fromAuto&&key===lastNums&&Date.now()-lastAt<20000){status('លេខដដែលនេះបានបូករួចហើយ មិនបូកម្ដងទៀតទេ។ ប្ដូរទៅលេខថ្មី។');return -1;}
+    lastNums=key;lastAt=Date.now();
+    $('chips').innerHTML='';$('preview').classList.add('on');
+    const auto=fromAuto||$('autoAdd').checked;
+    const ids=auto?add(nums.map(n=>n.v),'cam'):nums.map(()=>null);
+    $('pvText').textContent=auto?'បានបូករួច (ចុចលេខដើម្បីដកចេញ/បូកវិញ)':'ចុចលេខដើម្បីបូក';
+    nums.forEach((n,i)=>{
+      const c=document.createElement('button');c.type='button';c.className='chip'+(auto?'':' off');
+      c.textContent=fmt(n.v);
+      let id=ids[i];
+      c.onclick=()=>{
+        if(id){snap();items=items.filter(x=>x.id!==id);id=null;save();render();c.classList.add('off');}
+        else{id=add([n.v],'cam')[0];c.classList.remove('off');}
+      };
+      $('chips').append(c);
+    });
+    const s=nums.reduce((a,b)=>a+b.v,0);
+    status(auto?'បានរកឃើញ '+fmt(nums.length)+' លេខ (= '+fmt(s)+') ហើយបានបូកចូលសរុប។':'បានរកឃើញ '+fmt(nums.length)+' លេខ។ ចុចលេខដើម្បីបូក។');
+    return auto?nums.length:0;
+  }catch(e){
+    $('pvText').textContent='មិនអាចអានបាន';
+    status('មានបញ្ហាក្នុងការអាន៖ '+(e&&e.message||e)+' សូមសាកម្ដងទៀត។',true);return 0;
+  }finally{$('shoot').disabled=false;$('cam').value='';$('gal').value='';}
+}
+$('cam').addEventListener('change',e=>handleFile(e.target.files[0]));
+$('gal').addEventListener('change',e=>handleFile(e.target.files[0]));
+render();
+}
+</script>
+</body>
+</html>
