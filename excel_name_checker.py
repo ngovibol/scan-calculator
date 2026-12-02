@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Offline Excel name checker. Compares one workbook or two to four workbooks."""
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, font as tkfont
@@ -364,7 +364,7 @@ class NameChecker:
 
     def export(self, results):
         if not results:
-        messagebox.showinfo("គ្មានលទ្ធផល", "សូមដំណើរការការពិនិត្យជាមុនសិន។")
+            messagebox.showinfo("គ្មានលទ្ធផល", "សូមដំណើរការការពិនិត្យជាមុនសិន។")
             return
         path = filedialog.asksaveasfilename(defaultextension=".xlsx", initialfile="លទ្ធផលស្វែងរកឈ្មោះ.xlsx", filetypes=[("Excel Workbook", "*.xlsx")])
         if not path:
