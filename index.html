@@ -44,6 +44,7 @@ button:disabled{opacity:.5;cursor:default}
 .live{grid-column:1/-1;background:#000;border-radius:14px;overflow:hidden}
 .live video{display:block;width:100%;aspect-ratio:2/1;height:auto;max-height:30vh;object-fit:cover} /* a short window around the scan strip */
 .liveBar{display:flex;gap:8px;padding:8px}
+#torch.on{background:#ffd34d;color:#1a0d04}
 .vwrap{position:relative;overflow:hidden}
 .frame{position:absolute;left:8%;right:8%;top:50%;transform:translateY(-50%);aspect-ratio:3/1;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .2s}
 .live.reading .frame{border-color:var(--acc)}
@@ -99,7 +100,6 @@ li.new{animation:print .5s ease}
 
 <div class="wrap">
   <h1>ម៉ាស៊ីនបូកលេខស្កែន</h1>
-  <p class="sub">ស្កែនលេខដោយកាមេរ៉ាទូរសព្ទ វាអានលេខខ្មែរ (០-៩) និងលេខឡាតាំង (0-9) ទាំងអស់ក្នុងប្រអប់ ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។ បើចង់យកតែទឹកប្រាក់ សូមធីក «យកតែចំនួនទឹកប្រាក់»។</p>
 
   <div class="grid">
     <section class="machine" aria-label="ម៉ាស៊ីនគិតលេខ">
@@ -117,7 +117,7 @@ li.new{animation:print .5s ease}
           <div class="vwrap"><video id="video" playsinline muted autoplay></video><div class="frame"></div><div class="pill" id="pill">កំពុងរង់ចាំ...</div></div>
           <div class="raw" id="raw">អានឃើញ៖ …</div>
           <label class="autoLbl"><input type="checkbox" id="autoScan" checked> ស្កែនស្វ័យប្រវត្តិ (កាន់កាមេរ៉ាឱ្យនឹង វានឹងអាន និងបូកឯង)</label>
-          <div class="liveBar"><button type="button" id="shoot" class="shoot">ថត និងបូក</button><button type="button" id="closeCam">បិទ</button></div>
+          <div class="liveBar"><button type="button" id="shoot" class="shoot">ថត និងបូក</button><button type="button" id="torch" hidden>🔦</button><button type="button" id="closeCam">បិទ</button></div>
         </div>
         <button type="button" class="alt" id="photoBtn">ថតរូប (កាមេរ៉ាទូរសព្ទ)</button>
         <button type="button" class="alt" id="galBtn">ជ្រើសរូបពីអាល់ប៊ុម</button>
@@ -160,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៤) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៥) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -262,6 +262,21 @@ function grab(auto){
     
     pill(n===0&&edgeCut?'លេខជាប់គែម · ដកទូរសព្ទថយក្រោយបន្តិច':n===0&&lastH&&lastH<16?'ដាក់ទូរសព្ទឱ្យជិតលេខជាងនេះ':n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
 }
+/* phones cannot focus very close: zoom in 2x so the phone is held further away (sharper), keep autofocus on, offer the torch */
+let torchOn=false;
+async function tuneCam(){
+  const tr=stream&&stream.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;
+  let c={};try{c=tr.getCapabilities()||{};}catch(e){}
+  const adv={};
+  if((c.focusMode||[]).includes('continuous'))adv.focusMode='continuous';
+  if(c.zoom&&c.zoom.max>=1.5)adv.zoom=Math.min(c.zoom.max,2);
+  if(Object.keys(adv).length)try{await tr.applyConstraints({advanced:[adv]});}catch(e){}
+  $('torch').hidden=!c.torch;torchOn=false;
+}
+$('torch').onclick=async()=>{const tr=stream&&stream.getVideoTracks()[0];if(!tr)return;torchOn=!torchOn;try{await tr.applyConstraints({advanced:[{torch:torchOn}]});}catch(e){torchOn=false;}$('torch').classList.toggle('on',torchOn);};
+/* tap the picture to focus again */
+$('video').addEventListener('click',async()=>{const tr=stream&&stream.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const m=(tr.getCapabilities().focusMode||[]);
+  try{if(m.includes('single-shot'))await tr.applyConstraints({advanced:[{focusMode:'single-shot'}]});if(m.includes('continuous'))setTimeout(()=>tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{}),800);}catch(e){}});
 function openPicker(id){try{$(id).click();}catch(e){status('ទូរសព្ទនេះមិនអនុញ្ញាតឱ្យបើកកាមេរ៉ាពីទំព័រនេះទេ។ សូមបើកតំណក្នុង Chrome ឬ Safari ។',true);}}
 $('photoBtn').onclick=()=>openPicker('cam');
 $('galBtn').onclick=()=>openPicker('gal');
@@ -270,7 +285,7 @@ $('scanBtn').onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){status('កំពុងបើកកាមេរ៉ាទូរសព្ទ...');openPicker('cam');return;}
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
-    $('video').srcObject=stream;$('live').hidden=false;await $('video').play().catch(()=>{});lastSig=null;prevSig=null;steady=0;clearInterval(loopT);loopT=setInterval(tick,200);
+    $('video').srcObject=stream;$('live').hidden=false;tuneCam();await $('video').play().catch(()=>{});lastSig=null;prevSig=null;steady=0;clearInterval(loopT);loopT=setInterval(tick,200);
     status('តម្រង់កាមេរ៉ាទៅលេខ ហើយកាន់ឱ្យនឹង កម្មវិធីនឹងអាន និងបូកដោយស្វ័យប្រវត្តិ។ ប្ដូរទៅក្រដាស/លេខថ្មី ដើម្បីបូកបន្ត។');
   }catch(e){stream=null;status('មិនអាចបើកកាមេរ៉ាផ្ទាល់បានទេ ('+(e&&e.name||e)+')។ សូមអនុញ្ញាតកាមេរ៉ាក្នុង Chrome ឬប្រើប៊ូតុង «ថតរូប»។',true);}
 };
@@ -300,7 +315,9 @@ const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្ល�
 const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
 let edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
 function extract(text){
-  const t=toLatin(text).replace(/\u200b/g,'');
+  let t=toLatin(text).replace(/\u200b/g,'');
+  /* '140.0007': a digit glued after a full thousands group is a hand-written ៛ read as a digit */
+  t=t.replace(/(\d{1,3}(?:[.,]\d{3})+)\d(?!\d)/g,'$1 ');
   const re=noSpaceGroups?/\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g:/\d{1,3}(?:[ \u00a0,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
   const money=[],plain=[],all=[];let m;
   while((m=re.exec(t))){
@@ -396,6 +413,12 @@ function lineCanvas(src,bs,S,L){
   const m=L*.8,k=Math.min(5,40/(L/S)),sx=(X0-m)/S,sy=(Y0-m)/S,sw=(X1-X0+2*m)/S,sh=(Y1-Y0+2*m)/S;
   const c=document.createElement('canvas');c.width=Math.max(8,Math.round(sw*k));c.height=Math.max(8,Math.round(sh*k));const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
   const pd=L*.3;bs.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw=(b[2]-b[0]+2*pd)/S,bh=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw,bh,(bx-sx)*k,(by-sy)*k,bw*k,bh*k);});
+  /* stretch the contrast: dim or blurry camera text becomes clear black on white */
+  {const im=cx.getImageData(0,0,c.width,c.height),d=im.data,h=new Uint32Array(256);let n=0;
+   for(let i=0;i<d.length;i+=4){const g=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)|0;d[i]=g;h[g]++;n++;}
+   let lo=0,hi=255,acc=0;for(let v=0;v<256;v++){acc+=h[v];if(acc>n*.02){lo=v;break;}}
+   acc=0;for(let v=255;v>=0;v--){acc+=h[v];if(acc>n*.5){hi=v;break;}}
+   if(hi-lo>20){const k=255/(hi-lo);for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,(d[i]-lo)*k));d[i]=d[i+1]=d[i+2]=g;}cx.putImageData(im,0,0);}}
   const xs=bs.slice().sort((a,b)=>a[0]-b[0]);let gap=0;for(let i=1;i<xs.length;i++)gap=Math.max(gap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
   const wd=xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1];
   return {c,oneWord:gap<L*.45,wideGap:gap>Math.max(1.6*wd,L*1.1),glyph:bs.length===1&&(bs[0][2]-bs[0][0])<(bs[0][3]-bs[0][1])*.8};
