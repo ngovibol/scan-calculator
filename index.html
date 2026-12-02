@@ -46,6 +46,7 @@ button:disabled{opacity:.5;cursor:default}
 .live.reading .frame{border-color:var(--acc)}
 .live.done .frame{border-color:#5be38f}
 .pill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:4px 14px;font-size:15px;white-space:nowrap}
+.raw{padding:6px 10px 0;font-size:13px;color:#9fe0b4;overflow-wrap:anywhere}
 .autoLbl{display:flex;gap:8px;align-items:center;padding:8px 10px 0;font-size:14px;color:#cfd5dc;cursor:pointer}
 .autoLbl input{width:20px;height:20px;accent-color:var(--acc);flex:0 0 auto}
 .liveBar .shoot{flex:1;background:var(--acc);color:#1a0d04;font-weight:700}
@@ -111,6 +112,7 @@ li.new{animation:print .5s ease}
         </button>
         <div class="live" id="live" hidden>
           <div class="vwrap"><video id="video" playsinline muted autoplay></video><div class="frame"></div><div class="pill" id="pill">កំពុងរង់ចាំ...</div></div>
+          <div class="raw" id="raw">អានឃើញ៖ …</div>
           <label class="autoLbl"><input type="checkbox" id="autoScan" checked> ស្កែនស្វ័យប្រវត្តិ (កាន់កាមេរ៉ាឱ្យនឹង វានឹងអាន និងបូកឯង)</label>
           <div class="liveBar"><button type="button" id="shoot" class="shoot">ថត និងបូក</button><button type="button" id="closeCam">បិទ</button></div>
         </div>
@@ -154,7 +156,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ២) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -180,6 +182,7 @@ function parseNum(raw){
   let s=toLatin(raw).replace(/[\s​៛$]/g,'');
   if(!s)return NaN;
   // 1.234.567 or 1,234,567 => thousands; 12,5 => decimal
+  if(/^-?\d{1,3}([.,]\d{3})*[.,]\d{3}0$/.test(s))s=s.slice(0,-1); // OCR sometimes doubles a final zero: 12,5000
   if(/^-?\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');
   else if(/^-?\d+,\d{1,2}$/.test(s))s=s.replace(',','.');
   else s=s.replace(/,/g,'');
@@ -231,7 +234,7 @@ function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=nul
 /* auto scan: capture when the view is steady and differs from the last scanned view */
 let loopT=null,busy=false,prevSig=null,lastSig=null,steady=0,lastNums='',lastAt=0;
 const SW=48,SH=36,SN=SW*SH;const sc=document.createElement('canvas');sc.width=SW;sc.height=SH;const sx=sc.getContext('2d',{willReadFrequently:true});
-function sig(){const v=$('video');if(!v.videoWidth)return null;sx.drawImage(v,0,0,SW,SH);const d=sx.getImageData(0,0,SW,SH).data;const g=new Float32Array(SN);let m=0;for(let i=0;i<SN;i++){g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);m+=g[i]}m/=SN;let vr=0;for(let i=0;i<SN;i++){g[i]-=m;vr+=g[i]*g[i]}g.var=vr/SN;return g;}
+function sig(){const v=$('video');if(!v.videoWidth)return null;const [fx,fy,fw,fh]=frameRect(v);sx.drawImage(v,fx,fy,fw,fh,0,0,SW,SH);const d=sx.getImageData(0,0,SW,SH).data;const g=new Float32Array(SN);let m=0;for(let i=0;i<SN;i++){g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);m+=g[i]}m/=SN;let vr=0;for(let i=0;i<SN;i++){g[i]-=m;vr+=g[i]*g[i]}g.var=vr/SN;return g;}
 /* 0 = identical view, 1 = unrelated view (1 - correlation) */
 const diff=(a,b)=>{if(!a||!b)return 1;let t=0;for(let i=0;i<SN;i++)t+=a[i]*b[i];return 1-t/SN/Math.sqrt((a.var||1)*(b.var||1));};
 function pill(t,cls){$('pill').textContent=t;$('live').classList.remove('reading','done');if(cls)$('live').classList.add(cls);}
@@ -239,20 +242,17 @@ function tick(){
   if(!stream||busy||!$('autoScan').checked)return;
   const g=sig();if(!g)return;
   const motion=diff(g,prevSig);prevSig=g;
-  if(motion>0.12){steady=0;pill('កាន់ឱ្យនឹង...');return;}
-  steady++;
-  if(g.var<15){pill('តម្រង់ទៅលេខ');return;}
-  if(lastSig&&diff(g,lastSig)<0.1){pill('ប្ដូរទៅលេខថ្មី');return;}
-  if(steady<3)return;
-  lastSig=g;grab(true);
+  if(motion>0.35){steady=0;pill('កាន់ឱ្យនឹង...');return;}
+  steady++;if(steady<2)return;
+  grab(true);
 }
 function grab(auto){
   const v=$('video');if(!v.videoWidth){status('កាមេរ៉ាមិនទាន់រួចរាល់ សូមរង់ចាំបន្តិច។',true);return;}
   const c=prep(v,true);
   busy=true;pill(worker?'កំពុងអាន...':'កំពុងរៀបចំ...','reading');
   handleFile(c,auto).then(n=>{busy=false;steady=0;
-    if((n===0||n===-2)&&auto)lastSig=null;
-    pill(n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n<0?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
+    
+    pill(n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
 }
 function openPicker(id){try{$(id).click();}catch(e){status('ទូរសព្ទនេះមិនអនុញ្ញាតឱ្យបើកកាមេរ៉ាពីទំព័រនេះទេ។ សូមបើកតំណក្នុង Chrome ឬ Safari ។',true);}}
 $('photoBtn').onclick=()=>openPicker('cam');
@@ -267,7 +267,7 @@ $('scanBtn').onclick=async()=>{
   }catch(e){stream=null;status('មិនអាចបើកកាមេរ៉ាផ្ទាល់បានទេ ('+(e&&e.name||e)+')។ សូមអនុញ្ញាតកាមេរ៉ាក្នុង Chrome ឬប្រើប៊ូតុង «ថតរូប»។',true);}
 };
 $('closeCam').onclick=stopCam;
-$('shoot').onclick=()=>{if(!busy){lastSig=sig();grab(false);}};
+$('shoot').onclick=()=>{if(!busy){grab(false);}};
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f)handleFile(f);});
 
 let worker=null,ready=null,altW=false,pendKey='';
@@ -275,7 +275,7 @@ function getWorker(){
   if(!ready){
     if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
     ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}})
-      .then(async w=>{worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
+      .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789០១២៣៤៥៦៧៨៩.,'});worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
       .catch(e=>{ready=null;throw e;});
   }
   return ready;
@@ -288,13 +288,29 @@ function extract(text){
   return toks.map(tok=>{const clean=tok.replace(/[.,]+$/,'');return {t:clean,v:parseNum(clean)};})
     .filter(o=>isFinite(o.v)&&o.t.replace(/\D/g,'').length<=12);
 }
+function frameRect(v){
+  const w=v.videoWidth,h=v.videoHeight,ew=v.clientWidth||w,eh=v.clientHeight||h,sc=Math.max(ew/w,eh/h);
+  const vw=ew/sc,vh=eh/sc,ox=(w-vw)/2,oy=(h-vh)/2;
+  return [ox+vw*.08,oy+vh*.14,vw*.84,vh*.72];
+}
 function prep(src,crop){
   const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
-  const cx=crop?w*.08:0,cy=crop?h*.14:0,cw=crop?w*.84:w,ch=crop?h*.72:h;
-  const k=Math.min(2,800/cw);
+  let cx=0,cy=0,cw=w,ch=h;
+  if(crop){
+    /* the video is shown with object-fit:cover; map the white frame box back to camera pixels */
+    [cx,cy,cw,ch]=frameRect(src);
+  }
+  const k=Math.min(2.5,(crop?1200:1400)/cw);
   const c=document.createElement('canvas');c.width=Math.round(cw*k);c.height=Math.round(ch*k);
   const x=c.getContext('2d');x.drawImage(src,cx,cy,cw,ch,0,0,c.width,c.height);
   return c;
+}
+async function ocr(w,canvas,retry){
+  let r=await w.recognize(canvas);let txt=r.data.text||'';
+  if(retry&&!extract(txt).length){await w.setParameters({tessedit_pageseg_mode:'6'});try{r=await w.recognize(canvas);txt=r.data.text||'';}finally{await w.setParameters({tessedit_pageseg_mode:'11'});}}
+  const shown=txt.replace(/\s+/g,' ').trim();
+  $('raw').textContent='អានឃើញ៖ '+(shown?shown.slice(0,120):'(គ្មាន)');
+  return txt;
 }
 async function handleFile(f,fromAuto){
   if(!f)return 0;
@@ -306,13 +322,14 @@ async function handleFile(f,fromAuto){
   try{
     if(!fromAuto)status('កំពុងអានលេខពីរូប... សូមរង់ចាំបន្តិច');
     const w=await getWorker();
-    const r=await w.recognize(f instanceof Blob?prep(img,false):img);
-    const nums=extract(r.data.text||'');
+    const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto);
+    let nums=extract(txt);if(fromAuto)nums=nums.filter(n=>n.t.replace(/\D/g,'').length>=2);
     if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
     pendKey='';
-    if(fromAuto&&key===lastNums&&Date.now()-lastAt<20000){status('លេខដដែលនេះបានបូករួចហើយ មិនបូកម្ដងទៀតទេ។ ប្ដូរទៅលេខថ្មី។');return -1;}
+    const prev=lastNums?lastNums.split('|'):[];const same=nums.filter(n=>prev.includes(String(n.v))).length;
+    if(fromAuto&&(key===lastNums||same*2>=nums.length)){status('លេខដដែលនេះបានបូករួចហើយ មិនបូកម្ដងទៀតទេ។ ប្ដូរទៅលេខថ្មី។');return -1;}
     lastNums=key;lastAt=Date.now();
     $('chips').innerHTML='';$('preview').classList.add('on');
     const auto=fromAuto||$('autoAdd').checked;
