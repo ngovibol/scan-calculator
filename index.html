@@ -96,7 +96,7 @@ li.new{animation:print .5s ease}
 
 <div class="wrap">
   <h1>ម៉ាស៊ីនបូកលេខស្កែន</h1>
-  <p class="sub">ស្កែនឯកសារ ឬវិក្កយបត្រដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីចាប់យក<b>ចំនួនទឹកប្រាក់</b> ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។ បើមានពាក្យ រៀល ៛ ដុល្លារ ឬ $ វាយកតែលេខទាំងនោះ បើគ្មាន វាយកលេខដែលមានចាប់ពី ៣ ខ្ទង់ឡើងទៅ (មិនយកឆ្នាំ លេខទី ឬលេខលិខិតទេ)។</p>
+  <p class="sub">ស្កែនលេខដោយកាមេរ៉ាទូរសព្ទ វាអានលេខខ្មែរ (០-៩) និងលេខឡាតាំង (0-9) ទាំងអស់ក្នុងប្រអប់ ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។ បើចង់យកតែទឹកប្រាក់ សូមធីក «យកតែចំនួនទឹកប្រាក់»។</p>
 
   <div class="grid">
     <section class="machine" aria-label="ម៉ាស៊ីនគិតលេខ">
@@ -139,6 +139,7 @@ li.new{animation:print .5s ease}
       <div class="opts">
         <label><input type="checkbox" id="khmerOut" checked> បង្ហាញជាលេខខ្មែរ</label>
         <label><input type="checkbox" id="autoAdd" checked> បូកស្វ័យប្រវត្តិ</label>
+        <label><input type="checkbox" id="moneyOnly"> យកតែចំនួនទឹកប្រាក់ (រៀល ៛ ដុល្លារ $)</label>
       </div>
     </section>
 
@@ -156,7 +157,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៥) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៦) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -172,6 +173,8 @@ let items=[];let hist=[];let lastIds=[];
 try{items=JSON.parse(localStorage.getItem('scanTape')||'[]')||[];}catch(e){items=[]}
 let khmer=true;try{khmer=localStorage.getItem('scanKh')!=='0'}catch(e){}
 $('khmerOut').checked=khmer;
+try{$('moneyOnly').checked=localStorage.getItem('scanMoney')==='1'}catch(e){}
+$('moneyOnly').addEventListener('change',e=>{try{localStorage.setItem('scanMoney',e.target.checked?'1':'0')}catch(x){}});
 
 function fmt(n){
   const r=Math.round(n*100)/100;
@@ -289,11 +292,12 @@ const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្�
 function extract(text){
   const t=toLatin(text).replace(/​/g,'');
   const re=/\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
-  const money=[],plain=[];let m;
+  const money=[],plain=[],all=[];let m;
   while((m=re.exec(t))){
     const after=t.slice(m.index+m[0].length,m.index+m[0].length+10),before=t.slice(Math.max(0,m.index-12),m.index);
     const v=parseNum(m[0].replace(/[  ]/g,''));
     if(!isFinite(v)||v<=0)continue;
+    all.push({t:m[0],v});
     if(CUR_AFTER.test(after)||CUR_BEFORE.test(before)){money.push({t:m[0],v});continue;}
     /* no currency word: keep numbers that look like amounts */
     const digits=m[0].replace(/\D/g,'');
@@ -304,8 +308,8 @@ function extract(text){
     if(digits.length<3)continue;                                 // stray 1-2 digit numbers (list numbers, page numbers)
     plain.push({t:m[0],v});
   }
-  /* amounts with a currency win; otherwise use the plain numbers */
-  return money.length?money:plain;
+  if($('moneyOnly').checked)return money.length?money:plain;
+  return all;
 }
 function frameRect(v){
   const w=v.videoWidth,h=v.videoHeight,ew=v.clientWidth||w,eh=v.clientHeight||h,sc=Math.max(ew/w,eh/h);
@@ -361,7 +365,7 @@ async function handleFile(f,fromAuto){
     const w=await getWorker();
     const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto);
     let nums=extract(txt);
-    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញចំនួនទឹកប្រាក់';status('រកមិនឃើញចំនួនទឹកប្រាក់ក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
+    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
     pendKey='';
