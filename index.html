@@ -157,7 +157,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៩) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១០) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -354,12 +354,14 @@ function inkCrop(src){
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const k=yy*W+xx;if(ink[k]&&!lab[k]){lab[k]=n;q[tl++]=k;}}}
   const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2)continue;if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
  if(!boxes.length)return null;
- let hs=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);let L=hs[hs.length>>1];
+ /* text height: median of the bigger marks (paper texture makes many tiny specks) */
+ const textH=()=>{const h=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);const top=h[Math.floor(h.length*.9)]||h[h.length-1];const big=h.filter(v=>v>=top*.35);return big[big.length>>1];};
+ let hs;let L=textH();
  /* drop stray marks: thin isolated strokes (a ruler line, a screen edge) and specks far smaller than the text */
  let strays=0;const near=(b,f)=>boxes.some(o=>o!==b&&o[0]-f<=b[2]&&b[0]-f<=o[2]&&o[1]-f<=b[3]&&b[1]-f<=o[3]);
  boxes=boxes.filter(b=>{const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;if(bh<L*.3&&!near(b,L*.5))return false;if((bw<bh*.12||bw<3)&&bh>L*.3){strays++;return false;}if(bw<bh*.2){const gap=Math.min(...boxes.filter(o=>o!==b&&Math.abs((o[1]+o[3])-(b[1]+b[3]))<L).map(o=>Math.max(o[0]-b[2],b[0]-o[2])),1e9);if(gap>L*.6)return false;}return true;});
  if(!boxes.length)return null;
- hs=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);L=hs[hs.length>>1];
+ L=textH();
  let X0=W,Y0=H,X1=0,Y1=0;boxes.forEach(b=>{X0=Math.min(X0,b[0]);Y0=Math.min(Y0,b[1]);X1=Math.max(X1,b[2]);Y1=Math.max(Y1,b[3]);});
  const lines=Math.max(1,Math.round((Y1-Y0+1)/(L*1.6)));
  const m=L*1.2,sx=(X0-m)/S,sy=(Y0-m)/S,sw=(X1-X0+2*m)/S,sh=(Y1-Y0+2*m)/S;const k=Math.min(5,40/(L/S));
@@ -367,23 +369,52 @@ function inkCrop(src){
  if(!strays)cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
  else{const pd=L*.25;boxes.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw2=(b[2]-b[0]+2*pd)/S,bh2=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw2,bh2,(bx-sx)*k,(by-sy)*k,bw2*k,bh2*k);});}
  const xs=boxes.slice().sort((a,b)=>a[0]-b[0]);let maxGap=0;for(let i=1;i<xs.length;i++)maxGap=Math.max(maxGap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
- return {c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
+ return {boxes,S,L,c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
 let lastH=0;
 /* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
 /* on a single short line, the English model often returns l / I / | for 1 and O for 0 */
 function fixLatin(t){return t.replace(/[^\s]+/g,w=>/^[0-9lIi|!\]Oo.,]+$/.test(w)&&/[0-9lI|]/.test(w)?w.replace(/[lIi|!\]]/g,'1').replace(/[Oo]/g,'0'):w);}
+/* group the marks into text lines (Khmer vowels/subscripts join the line they touch) */
+function toLines(boxes,L){
+  const bs=boxes.slice().sort((a,b)=>a[1]-b[1]),lines=[];
+  bs.forEach(b=>{const ln=lines.find(l=>b[1]<=l.y1+L*.3&&b[3]>=l.y0-L*.3);if(ln){ln.b.push(b);ln.y0=Math.min(ln.y0,b[1]);ln.y1=Math.max(ln.y1,b[3]);}else lines.push({b:[b],y0:b[1],y1:b[3]});});
+  /* a line needs at least one mark of text height; drop lines made only of small marks */
+  return lines.filter(l=>l.b.some(b=>b[3]-b[1]+1>=L*.6)).sort((a,b)=>a.y0-b.y0);
+}
+function lineCanvas(src,bs,S,L){
+  let X0=1e9,Y0=1e9,X1=0,Y1=0;bs.forEach(b=>{X0=Math.min(X0,b[0]);Y0=Math.min(Y0,b[1]);X1=Math.max(X1,b[2]);Y1=Math.max(Y1,b[3]);});
+  const m=L*.8,k=Math.min(5,40/(L/S)),sx=(X0-m)/S,sy=(Y0-m)/S,sw=(X1-X0+2*m)/S,sh=(Y1-Y0+2*m)/S;
+  const c=document.createElement('canvas');c.width=Math.max(8,Math.round(sw*k));c.height=Math.max(8,Math.round(sh*k));const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
+  const pd=L*.3;bs.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw=(b[2]-b[0]+2*pd)/S,bh=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw,bh,(bx-sx)*k,(by-sy)*k,bw*k,bh*k);});
+  const xs=bs.slice().sort((a,b)=>a[0]-b[0]);let gap=0;for(let i=1;i<xs.length;i++)gap=Math.max(gap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
+  const wd=xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1];
+  return {c,oneWord:gap<L*.45,wideGap:gap>1.2*wd,glyph:bs.length===1&&(bs[0][2]-bs[0][0])<(bs[0][3]-bs[0][1])*.8};
+}
+async function readLine(w,lc){
+  await w.setParameters({tessedit_pageseg_mode:lc.glyph?'10':'7',tessedit_char_whitelist:''});
+  const r0=await w.recognize(lc.c);let t=r0.data.text||'',conf=r0.data.confidence;
+  /* Latin digits (or nothing useful)? the English model reads those better */
+  if((/[0-9]/.test(t)&&!/[០-៩]/.test(t))||!/[\u1780-\u17ff]/.test(t)){
+    try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:lc.glyph?'10':'7',tessedit_char_whitelist:lc.glyph?'0123456789':''});
+      const re=await we.recognize(lc.c);const te=fixLatin(re.data.text||'');
+      if(extract(te).length&&re.data.confidence>=50&&(!extract(t).length||re.data.confidence>conf))t=te;
+      else if(!/[\u1780-\u17ff]/.test(t)&&conf<60)t=''; /* Latin-looking junk from a decorative Khmer font */}catch(e){}
+  }
+  t=t.replace(/\n/g,' ').trim();
+  if(lc.oneWord&&/^[\s0-9០-៩.,]+$/.test(t))t=t.replace(/\s+/g,'');        /* '1 1' -> 11 */
+  else if(lc.wideGap&&/^[\s0-9០-៩.,]+$/.test(t))t=t.replace(/\s{1,}/g,' ; ');  /* '250  300' -> two numbers */
+  return t;
+}
 async function ocr(w,canvas,retry,auto){
-  invertIfDark(canvas);
-  const ic=inkCrop(canvas);noSpaceGroups=!!(ic&&ic.wideGap);
+  invertIfDark(canvas);noSpaceGroups=false;
+  const ic=inkCrop(canvas);
   if(ic){
-    await w.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6'});
-    let r0;try{r0=await w.recognize(ic.c);}finally{await w.setParameters({tessedit_pageseg_mode:'11'});}
-    let t0=r0.data.text||'';
-    const join=t=>ic.oneWord&&/^[\s0-9០-៩.,]+$/.test(t)?t.replace(/\s+/g,'')+'\n':t; /* marks close together form one number: '1 1' -> 11 */
-    t0=join(t0);
-    /* Latin digits only? the English model reads those better (e.g. serif 4500) */
-    if((/[0-9]/.test(t0)&&!/[០-៩]/.test(t0))||!/[\u1780-\u17ff]/.test(t0)||!extract(t0).length){try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6',tessedit_char_whitelist:ic.glyph?'0123456789':''});const re=await we.recognize(ic.c);if(ic.lines<=1)re.data.text=join(fixLatin(re.data.text||''));if(extract(re.data.text||'').length&&(!extract(t0).length||re.data.confidence>r0.data.confidence))t0=re.data.text;}catch(e){}}
-    if(extract(t0).length){const shown=t0.replace(/\s+/g,' ').trim();$('raw').textContent='អានឃើញ៖ '+shown.slice(0,120);lastH=0;return t0;}
+    const lines=toLines(ic.boxes,ic.L).slice(0,8);
+    const out=[];
+    try{for(const ln of lines)out.push(await readLine(w,lineCanvas(canvas,ln.b,ic.S,ic.L)));}
+    finally{await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});}
+    const t0=out.join('\n');
+    if(extract(t0).length){$('raw').textContent='អានឃើញ៖ '+t0.replace(/\s+/g,' ').slice(0,120);lastH=0;return t0;}
   }
   if(auto&&ic&&ic.lines<=3){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return '';}
   let r=await w.recognize(canvas,{},{text:true,blocks:true});let txt=r.data.text||'';
