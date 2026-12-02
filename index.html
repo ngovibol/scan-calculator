@@ -157,7 +157,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៨) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៩) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -292,9 +292,10 @@ getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវ�
    Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
 const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
 const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
+let noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
 function extract(text){
-  const t=toLatin(text).replace(/​/g,'');
-  const re=/\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
+  const t=toLatin(text).replace(/\u200b/g,'');
+  const re=noSpaceGroups?/\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g:/\d{1,3}(?:[ \u00a0,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
   const money=[],plain=[],all=[];let m;
   while((m=re.exec(t))){
     const after=t.slice(m.index+m[0].length,m.index+m[0].length+10),before=t.slice(Math.max(0,m.index-12),m.index);
@@ -365,20 +366,26 @@ function inkCrop(src){
  const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);/* copy only the kept marks onto white when a stray line was found next to the digits */
  if(!strays)cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
  else{const pd=L*.25;boxes.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw2=(b[2]-b[0]+2*pd)/S,bh2=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw2,bh2,(bx-sx)*k,(by-sy)*k,bw2*k,bh2*k);});}
- return {c,lines,parts:boxes.length};}
+ const xs=boxes.slice().sort((a,b)=>a[0]-b[0]);let maxGap=0;for(let i=1;i<xs.length;i++)maxGap=Math.max(maxGap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
+ return {c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
 let lastH=0;
 /* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
-async function ocr(w,canvas,retry){
+/* on a single short line, the English model often returns l / I / | for 1 and O for 0 */
+function fixLatin(t){return t.replace(/[^\s]+/g,w=>/^[0-9lIi|!\]Oo.,]+$/.test(w)&&/[0-9lI|]/.test(w)?w.replace(/[lIi|!\]]/g,'1').replace(/[Oo]/g,'0'):w);}
+async function ocr(w,canvas,retry,auto){
   invertIfDark(canvas);
-  const ic=inkCrop(canvas);
+  const ic=inkCrop(canvas);noSpaceGroups=!!(ic&&ic.wideGap);
   if(ic){
     await w.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6'});
     let r0;try{r0=await w.recognize(ic.c);}finally{await w.setParameters({tessedit_pageseg_mode:'11'});}
     let t0=r0.data.text||'';
+    const join=t=>ic.oneWord&&/^[\s0-9០-៩.,]+$/.test(t)?t.replace(/\s+/g,'')+'\n':t; /* marks close together form one number: '1 1' -> 11 */
+    t0=join(t0);
     /* Latin digits only? the English model reads those better (e.g. serif 4500) */
-    if((/[0-9]/.test(t0)&&!/[០-៩]/.test(t0))||!/[\u1780-\u17ff]/.test(t0)){try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6'});const re=await we.recognize(ic.c);if(extract(re.data.text||'').length&&(!extract(t0).length||re.data.confidence>r0.data.confidence))t0=re.data.text;}catch(e){}}
+    if((/[0-9]/.test(t0)&&!/[០-៩]/.test(t0))||!/[\u1780-\u17ff]/.test(t0)||!extract(t0).length){try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6',tessedit_char_whitelist:ic.glyph?'0123456789':''});const re=await we.recognize(ic.c);if(ic.lines<=1)re.data.text=join(fixLatin(re.data.text||''));if(extract(re.data.text||'').length&&(!extract(t0).length||re.data.confidence>r0.data.confidence))t0=re.data.text;}catch(e){}}
     if(extract(t0).length){const shown=t0.replace(/\s+/g,' ').trim();$('raw').textContent='អានឃើញ៖ '+shown.slice(0,120);lastH=0;return t0;}
   }
+  if(auto&&ic&&ic.lines<=3){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return '';}
   let r=await w.recognize(canvas,{},{text:true,blocks:true});let txt=r.data.text||'';
   const hs=[];(r.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(wd=>{if(/[0-9០-៩]/.test(wd.text))hs.push(wd.bbox.y1-wd.bbox.y0);}))));
   hs.sort((a,b)=>a-b);const h=hs[hs.length>>1]||0;lastH=h;
@@ -397,6 +404,7 @@ async function ocr(w,canvas,retry){
 }
 async function handleFile(f,fromAuto){
   if(!f)return 0;
+  noSpaceGroups=false;
   let img=f;
   if(f instanceof Blob){$('thumb').src=URL.createObjectURL(f);img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=$('thumb').src;}).catch(()=>null);if(!img){status('រូបនេះមិនអាចប្រើបាន សូមថតម្ដងទៀត។',true);return 0;}}
   else $('thumb').src=f.toDataURL('image/jpeg',.7);
@@ -405,7 +413,7 @@ async function handleFile(f,fromAuto){
   try{
     if(!fromAuto)status('កំពុងអានលេខពីរូប... សូមរង់ចាំបន្តិច');
     const w=await getWorker();
-    const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto);
+    const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto,fromAuto);
     let nums=extract(txt);
     if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
