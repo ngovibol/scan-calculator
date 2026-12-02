@@ -1,13 +1,15 @@
-name: Build Excel Name Checker EXE
+
+name: Build Excel Name Checker Setup
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'excel_name_checker.py'
+      - '.github/workflows/build-excel-name-checker.yml'
+      - 'excel_name_checker_setup.iss'
       - 'Khmer OS Siemreap-Kh Auto.ttf'
       - 'THIRD-PARTY-NOTICES.txt'
-      - '.github/workflows/build-excel-name-checker.yml'
 
 permissions:
   contents: read
@@ -34,9 +36,20 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name ExcelNameChecker --add-data "Khmer OS Siemreap-Kh Auto.ttf;." excel_name_checker.py
 
-      - name: Upload EXE
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' }
+          & $iscc excel_name_checker_setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: ExcelNameChecker-Windows11
-          path: dist/ExcelNameChecker.exe
+          name: ExcelNameChecker-Setup-Windows
+          path: dist-setup/ExcelNameChecker-Setup.exe
           retention-days: 30
