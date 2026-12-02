@@ -42,7 +42,7 @@ button:disabled{opacity:.5;cursor:default}
 .live video{display:block;width:100%;max-height:52vh;object-fit:cover}
 .liveBar{display:flex;gap:8px;padding:8px}
 .vwrap{position:relative;overflow:hidden}
-.frame{position:absolute;inset:14% 8%;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .2s}
+.frame{position:absolute;left:8%;right:8%;top:50%;transform:translateY(-50%);aspect-ratio:3/1;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none;transition:border-color .2s}
 .live.reading .frame{border-color:var(--acc)}
 .live.done .frame{border-color:#5be38f}
 .pill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;border-radius:999px;padding:4px 14px;font-size:15px;white-space:nowrap}
@@ -157,7 +157,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១១) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១២) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -318,7 +318,7 @@ function extract(text){
 function frameRect(v){
   const w=v.videoWidth,h=v.videoHeight,ew=v.clientWidth||w,eh=v.clientHeight||h,sc=Math.max(ew/w,eh/h);
   const vw=ew/sc,vh=eh/sc,ox=(w-vw)/2,oy=(h-vh)/2;
-  return [ox+vw*.08,oy+vh*.14,vw*.84,vh*.72];
+  const fw=vw*.84,fh=Math.min(vh*.9,fw/3);return [ox+vw*.08,oy+(vh-fh)/2,fw,fh]; /* a 3:1 strip in the middle: one number line */
 }
 function prep(src,crop){
   const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
@@ -377,7 +377,11 @@ function fixLatin(t){return t.replace(/[^\s]+/g,w=>/^[0-9lIi|!\]Oo.,]+$/.test(w)
 /* group the marks into text lines (Khmer vowels/subscripts join the line they touch) */
 function toLines(boxes,L){
   const bs=boxes.slice().sort((a,b)=>a[1]-b[1]),lines=[];
-  bs.forEach(b=>{const ln=lines.find(l=>b[1]<=l.y1+L*.3&&b[3]>=l.y0-L*.3);if(ln){ln.b.push(b);ln.y0=Math.min(ln.y0,b[1]);ln.y1=Math.max(ln.y1,b[3]);}else lines.push({b:[b],y0:b[1],y1:b[3]});});
+  /* group full-height marks by their centre line (Khmer subscripts of the line above can touch the line below),
+     then hang small marks (vowels, subscripts) on the nearest line */
+  const cy=b=>(b[1]+b[3])/2,big=bs.filter(b=>b[3]-b[1]+1>=L*.6).sort((a,b)=>cy(a)-cy(b)),small=bs.filter(b=>b[3]-b[1]+1<L*.6);
+  big.forEach(b=>{const ln=lines.find(l=>Math.abs(cy(b)-l.c)<L*.5);if(ln){ln.b.push(b);ln.c=(ln.c*(ln.b.length-1)+cy(b))/ln.b.length;ln.y0=Math.min(ln.y0,b[1]);ln.y1=Math.max(ln.y1,b[3]);}else lines.push({b:[b],c:cy(b),y0:b[1],y1:b[3]});});
+  small.forEach(b=>{let best=null,d=L*1.2;lines.forEach(l=>{const e=Math.abs(cy(b)-l.c);if(e<d){d=e;best=l;}});if(best)best.b.push(b);});
   /* a line needs at least one mark of text height; drop lines made only of small marks */
   return lines.filter(l=>l.b.some(b=>b[3]-b[1]+1>=L*.6)).sort((a,b)=>a.y0-b.y0);
 }
@@ -458,7 +462,7 @@ async function handleFile(f,fromAuto){
     let nums=extract(txt);
     if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
-    if(fromAuto){if(key!==pendKey){pendKey=key;pendN=1;return -2;}if(++pendN<3)return -2;}
+    if(fromAuto){if(key!==pendKey){pendKey=key;pendN=1;return -2;}if(++pendN<2)return -2;}
     pendKey='';pendN=0;
     recent=recent.filter(r=>Date.now()-r.at<15000);
     const prev=lastNums?lastNums.split('|'):[];const same=nums.filter(n=>prev.includes(String(n.v))).length;
