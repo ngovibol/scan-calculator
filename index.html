@@ -160,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៦) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៧) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -362,8 +362,8 @@ function invertIfDark(c){
   if(sm/(d.length/16)<110){for(let i=0;i<d.length;i+=4){d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2];}x.putImageData(im,0,0);}
 }
 /* find where the dark marks (digits/letters) are, crop tightly and scale so a text line is ~40px tall */
-function inkCrop(src){
- const S=Math.min(1,480/Math.max(src.width,src.height));const W=Math.round(src.width*S),H=Math.round(src.height*S);
+function inkCrop(src,maxDim=480){
+ const S=Math.min(1,maxDim/Math.max(src.width,src.height));const W=Math.round(src.width*S),H=Math.round(src.height*S);
  const t=document.createElement('canvas');t.width=W;t.height=H;const tx=t.getContext('2d');tx.drawImage(src,0,0,W,H);const d=tx.getImageData(0,0,W,H).data;
  const g=new Float32Array(W*H);for(let i=0;i<W*H;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
  // local background = max over a window (separable), ink = clearly darker than it
@@ -376,7 +376,7 @@ function inkCrop(src){
  for(let i=0;i<W*H;i++){if(!ink[i]||lab[i])continue;n++;let h=0,tl=0;q[tl++]=i;lab[i]=n;let x0=W,x1=0,y0=H,y1=0,cnt=0;
   while(h<tl){const j=q[h++];const x=j%W,y=(j/W)|0;cnt++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const k=yy*W+xx;if(ink[k]&&!lab[k]){lab[k]=n;q[tl++]=k;}}}
-  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2){if((x0<=1||x1>=W-2)&&y0>1&&y1<H-2&&y1-y0>=4&&cnt>=6)edges.push([x0,y0,x1,y1]);continue;}if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
+  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2){if((x0<=1||x1>=W-2)&&y0>1&&y1<H-2&&y1-y0>=4&&cnt>=6)edges.push([x0,y0,x1,y1]);continue;}if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1,n]);}
  if(!boxes.length)return null;
  /* text height: median of the bigger marks (paper texture makes many tiny specks) */
  const textH=()=>{const h=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);const top=h[Math.floor(h.length*.9)]||h[h.length-1];const big=h.filter(v=>v>=top*.35);return big[big.length>>1];};
@@ -393,7 +393,7 @@ function inkCrop(src){
  if(!strays)cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
  else{const pd=L*.25;boxes.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw2=(b[2]-b[0]+2*pd)/S,bh2=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw2,bh2,(bx-sx)*k,(by-sy)*k,bw2*k,bh2*k);});}
  const xs=boxes.slice().sort((a,b)=>a[0]-b[0]);let maxGap=0;for(let i=1;i<xs.length;i++)maxGap=Math.max(maxGap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
- return {boxes,edges,S,L,c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
+ return {boxes,edges,lab,LW:W,S,L,c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
 let lastH=0;
 /* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
 /* on a single short line, the English model often returns l / I / | for 1 and O for 0 */
@@ -452,28 +452,35 @@ async function readLine(w,lc){
 /* ---- fast digit reader (own small network): reads each mark on a line, digits only ---- */
 DigitNet.load('vendor/digits.json').catch(()=>{});
 function cnnRead(canvas,auto){
+  if(!auto){const a=cnnRead1(canvas,false,1000);if(a===null||extract(a).length)return a;return cnnRead1(canvas,false,480);}
+  return cnnRead1(canvas,true,480);
+}
+function cnnRead1(canvas,auto,dim){
   if(!window.DigitNet||!DigitNet.ready())return null;
   invertIfDark(canvas);
-  const ic=inkCrop(canvas);if(!ic)return '';
+  const ic=inkCrop(canvas,dim);if(!ic)return '';
   const lines=toLines(ic.boxes,ic.L).slice(0,auto?6:60);
   const cx=canvas.getContext('2d'),CW=canvas.width,CH=canvas.height,img=cx.getImageData(0,0,CW,CH).data;
   const S=ic.S,L=ic.L,out=[];edgeCut=false;
-  const read=(x0,y0,x1,y1)=>{ /* crop in canvas pixels -> class */
+  const lab=ic.lab,LW=ic.LW,LH=lab.length/LW;
+  const read=(x0,y0,x1,y1,ids)=>{ /* crop in canvas pixels -> class; ink of neighbouring marks is blanked out */
     const X0=Math.max(0,Math.floor(x0)),Y0=Math.max(0,Math.floor(y0)),X1=Math.min(CW,Math.ceil(x1)),Y1=Math.min(CH,Math.ceil(y1)),w=X1-X0,h=Y1-Y0;
     if(w<2||h<2)return null;const g=new Float32Array(w*h);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((Y0+y)*CW+X0+x)*4;g[y*w+x]=img[i]*.3+img[i+1]*.59+img[i+2]*.11;}
+    const own=(lx,ly)=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=lx+dx,yy=ly+dy;if(xx<0||yy<0||xx>=LW||yy>=LH)continue;const v=lab[yy*LW+xx];if(v&&ids.includes(v))return 1;if(v)return -1;}return 0;};
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((Y0+y)*CW+X0+x)*4;let v=img[i]*.3+img[i+1]*.59+img[i+2]*.11;
+      if(ids&&own(Math.floor((X0+x)*S),Math.floor((Y0+y)*S))===-1)v=255;g[y*w+x]=v;}
     const v=DigitNet.glyph(g,w,h);return v?DigitNet.classify(v):null;};
   for(const ln of lines){
     /* marks that overlap side by side are one glyph (a 5's flag, a vowel above a letter) */
     const g=[];ln.b.slice().sort((a,b)=>a[0]-b[0]).forEach(b=>{const l=g[g.length-1];
-      if(l){const ov=Math.min(l[2],b[2])-Math.max(l[0],b[0]),mw=Math.min(l[2]-l[0],b[2]-b[0])+1;if(ov>mw*.5){l[0]=Math.min(l[0],b[0]);l[1]=Math.min(l[1],b[1]);l[2]=Math.max(l[2],b[2]);l[3]=Math.max(l[3],b[3]);return;}}
-      g.push(b.slice());});
+      if(l){const ov=Math.min(l[2],b[2])-Math.max(l[0],b[0]),mw=Math.min(l[2]-l[0],b[2]-b[0])+1;if(ov>mw*.5){l[0]=Math.min(l[0],b[0]);l[1]=Math.min(l[1],b[1]);l[2]=Math.max(l[2],b[2]);l[3]=Math.max(l[3],b[3]);l.ids.push(b[4]);return;}}
+      const c=b.slice(0,4);c.ids=[b[4]];g.push(c);});
     const bottom=Math.max(...g.map(b=>b[3])),pad=Math.max(1,L*.08);
     const items=[];let unsure=false;
     for(const b of g){
       const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;
       if(bh<L*.45){if(bh<L*.4&&bw<L*.45&&bottom-b[3]<L*.3)items.push({t:'.',x0:b[0],x1:b[2]});continue;}
-      const crop=(a0,a1)=>read((a0-pad)/S,(b[1]-pad)/S,(a1+pad)/S,(b[3]+pad)/S);
+      const crop=(a0,a1)=>read((a0-pad)/S,(b[1]-pad)/S,(a1+pad)/S,(b[3]+pad)/S,b.ids);
       let r=crop(b[0],b[2]+1);if(!r)continue;
       if(r.d===10&&bw>bh*1.05){ /* maybe digits touching each other: try cutting into equal parts */
         const k=Math.max(2,Math.round(bw/(bh*.62))),parts=[];let ok=true;
@@ -481,20 +488,30 @@ function cnnRead(canvas,auto){
         if(ok){items.push({t:parts.join(''),x0:b[0],x1:b[2]});continue;}
       }
       if(r.d!==10&&r.p<.6)unsure=true;
-      items.push({t:r.d===10?'x':String(r.d),x0:b[0],x1:b[2],p:r.p});
+      items.push({t:r.d===10?'x':String(r.d),x0:b[0],x1:b[2],p:r.p,full:bh>L*.75});
     }
+    /* a non-digit mark squeezed between digits: a digit broken apart (shadow, faint ink): don't trust the line */
+    for(let i=1;i+1<items.length;i++){const a=items[i-1],m=items[i],c=items[i+1];
+      if(m.t==='x'&&/\d/.test(a.t)&&/\d/.test(c.t)&&m.x0-a.x1<L*.6&&c.x0-m.x1<L*.6)unsure=true;}
+    /* a doubtful full-height mark right next to a digit: maybe a digit itself */
+    if(auto)items.forEach((m,i)=>{if(m.t!=='x'||m.p>=.9||!m.full)return;const a=items[i-1],c=items[i+1];
+      if((a&&/\d/.test(a.t)&&m.x0-a.x1<L*.6)||(c&&/\d/.test(c.t)&&c.x0-m.x1<L*.6))unsure=true;});
     let t='',maxGap=0,prev=null;const ws=items.filter(i=>i.t!=='.').map(i=>i.x1-i.x0+1).sort((a,b)=>a-b),wd=ws[ws.length>>1]||L*.6;
     for(const it of items){if(prev){const gap=it.x0-prev.x1;if(gap>maxGap&&/\d/.test(prev.t)&&/\d/.test(it.t))maxGap=gap;if(gap>L*.35)t+=' ';}t+=it.t;prev=it;}
+    /* a lone mark after a full number ('2 000 000 7') is the hand-written ៛ sign, not a digit */
+    t=t.replace(/(\d{3})\s+\d(?=\s*(x|$))/g,'$1 ');
     /* a short last group ('680,0' / '680 0'): the rest of the number is cut off or blurred: wait for a better frame */
     if(auto&&/\d\s*[.]?\s+\d{1,2}(?!\d)|\d[.]\d(?!\d)/.test(t.replace(/x/g,' | '))){t='';edgeCut=true;}
     t=t.replace(/x+/g,' x ').replace(/(^|[^\d])\.|\.(?!\d)/g,'$1 ');
     const wide=maxGap>Math.max(1.6*wd,L*1.1);
     t=joinGroups(t,!wide);
     if(wide&&/^[\s\d.,]+$/.test(t))t=t.replace(/\s+/g,' ; ');
+    if(auto&&/\d{4,}\.\d{1,2}(?!\d)/.test(t))unsure=true; /* '6000.00' from a broken 0 */
+    if(auto&&/\d{3}/.test(t)&&/(^|[^\d.,])\d{1,2}(?![\d.,])/.test(t.replace(/(\d{3})\s+\d(?=\s*(x|$))/g,'$1 ')))unsure=true; /* live: a long number plus stray digits = a broken read */
     if(/x/.test(t))t=t.replace(/(^|[^\d.,])\d{1,2}(?![\d.,])/g,'$1 '); /* 1-2 digits among letters: usually a letter read as a digit */
     if(unsure&&/\d/.test(t))t='';   /* a digit the reader is not sure of: wait for a clearer frame */
     if(auto&&/\d/.test(t)){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
-      if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<L*.35:e[0]-X1<L*.35))){t='';edgeCut=true;}}
+      if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<L*1.0:e[0]-X1<L*.35))){t='';edgeCut=true;}}
     out.push(t.trim());
   }
   return out.join('\n');
@@ -546,7 +563,7 @@ async function handleFile(f,fromAuto){
     const cv=f instanceof Blob?prep(img,false):img;
     let txt=cnnRead(cv,fromAuto);
     if(txt&&extract(txt).length){$('raw').textContent='អានឃើញ៖ '+txt.replace(/\s+/g,' ').slice(0,120);cnnMiss=0;}
-    else if(fromAuto&&txt!==null&&(++cnnMiss%4)){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return 0;}  /* the old reader only every 4th frame: it is slow */
+    else if(fromAuto&&txt!==null){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return 0;}  /* live scan: the new reader only (the old one is slow and guesses on hand-writing) */
     else{const w=await getWorker();txt=await ocr(w,cv,!fromAuto,fromAuto);}
     let nums=extract(txt);
     if(fromAuto&&!/^\s*[0-9០-៩]\s*$/.test(txt))nums=nums.filter(n=>n.v>=10); /* a lone digit among letters is usually a misread letter */

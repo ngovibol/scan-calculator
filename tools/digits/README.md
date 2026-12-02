@@ -14,3 +14,8 @@ Training data, made by `gen.py` / `gen1.py`:
     EPOCHS=12 python3 train.py p1.npz p2.npz p3.npz p4.npz ones.npz digits.json   # needs jax, optax
 
 Validation accuracy on degraded glyphs: about 96%.
+
+v17 adds the user's own hand-writing (cut from their photos with `cut.py`, augmented by `gen_user.py`)
+and extra slanted hand-drawn zeros (`gen0.py`):
+
+    EPOCHS=12 python3 train.py p1..p4.npz ones.npz user.npz zeros.npz digits.json
