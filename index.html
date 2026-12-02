@@ -156,7 +156,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ២) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៣) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -252,7 +252,7 @@ function grab(auto){
   busy=true;pill(worker?'កំពុងអាន...':'កំពុងរៀបចំ...','reading');
   handleFile(c,auto).then(n=>{busy=false;steady=0;
     
-    pill(n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
+    pill(n===0&&lastH&&lastH<16?'ដាក់ទូរសព្ទឱ្យជិតលេខជាងនេះ':n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
 }
 function openPicker(id){try{$(id).click();}catch(e){status('ទូរសព្ទនេះមិនអនុញ្ញាតឱ្យបើកកាមេរ៉ាពីទំព័រនេះទេ។ សូមបើកតំណក្នុង Chrome ឬ Safari ។',true);}}
 $('photoBtn').onclick=()=>openPicker('cam');
@@ -305,8 +305,26 @@ function prep(src,crop){
   const x=c.getContext('2d');x.drawImage(src,cx,cy,cw,ch,0,0,c.width,c.height);
   return c;
 }
+function invertIfDark(c){
+  const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;let sm=0;
+  for(let i=0;i<d.length;i+=16)sm+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;
+  if(sm/(d.length/16)<110){for(let i=0;i<d.length;i+=4){d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2];}x.putImageData(im,0,0);}
+}
+let lastH=0;
+/* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
 async function ocr(w,canvas,retry){
-  let r=await w.recognize(canvas);let txt=r.data.text||'';
+  invertIfDark(canvas);
+  let r=await w.recognize(canvas,{},{text:true,blocks:true});let txt=r.data.text||'';
+  const hs=[];(r.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(wd=>{if(/[0-9០-៩]/.test(wd.text))hs.push(wd.bbox.y1-wd.bbox.y0);}))));
+  hs.sort((a,b)=>a-b);const h=hs[hs.length>>1]||0;lastH=h;
+  if(h){
+    let k=52/h;k=Math.min(k,2600/canvas.width,2600/canvas.height);
+    if(Math.abs(k-1)>.15){
+      const c2=document.createElement('canvas');c2.width=Math.round(canvas.width*k);c2.height=Math.round(canvas.height*k);
+      const x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(canvas,0,0,c2.width,c2.height);
+      r=await w.recognize(c2);txt=r.data.text||'';
+    }
+  }
   if(retry&&!extract(txt).length){await w.setParameters({tessedit_pageseg_mode:'6'});try{r=await w.recognize(canvas);txt=r.data.text||'';}finally{await w.setParameters({tessedit_pageseg_mode:'11'});}}
   const shown=txt.replace(/\s+/g,' ').trim();
   $('raw').textContent='អានឃើញ៖ '+(shown?shown.slice(0,120):'(គ្មាន)');
