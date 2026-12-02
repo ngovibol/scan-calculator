@@ -1,0 +1,15 @@
+Third-party font notice
+
+The application bundle includes the user-provided Khmer OS Siemreap-Kh Auto
+font file. KhmerOS fonts were developed by Danh Hong and are copyrighted by
+Danh Hong and Open Forum of Cambodia. The upstream Khmer Software Initiative
+repository states that KhmerOS fonts are licensed under the GNU Lesser General
+Public License and may be included with software products.
+
+The font file is bundled so that users do not need to install a Khmer font
+separately. It is not modified by this application. The upstream license text
+and project information are available here:
+https://github.com/KhmerSoftwareInitiative/khmer-unicode-fonts/blob/master/LICENSE
+https://github.com/KhmerSoftwareInitiative/khmer-unicode-fonts
+
+Font copyright: Danh Hong and Open Forum of Cambodia.
