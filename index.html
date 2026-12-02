@@ -160,12 +160,13 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៥) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៦) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
 
 <script src="vendor/tesseract.min.js"></script>
+<script src="vendor/digitnet.js"></script>
 <script>
 {
 const KH='០១២៣៤៥៦៧៨៩';
@@ -313,7 +314,7 @@ getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវ�
    Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
 const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
 const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
-let edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
+let cnnMiss=0,edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
 function extract(text){
   let t=toLatin(text).replace(/\u200b/g,'');
   /* '140.0007': a digit glued after a full thousands group is a hand-written ៛ read as a digit */
@@ -448,6 +449,56 @@ async function readLine(w,lc){
   else if(lc.wideGap&&/^[\s0-9០-៩.,]+$/.test(t))t=t.replace(/\s{1,}/g,' ; ');  /* '250  300' -> two numbers */
   return t;
 }
+/* ---- fast digit reader (own small network): reads each mark on a line, digits only ---- */
+DigitNet.load('vendor/digits.json').catch(()=>{});
+function cnnRead(canvas,auto){
+  if(!window.DigitNet||!DigitNet.ready())return null;
+  invertIfDark(canvas);
+  const ic=inkCrop(canvas);if(!ic)return '';
+  const lines=toLines(ic.boxes,ic.L).slice(0,auto?6:60);
+  const cx=canvas.getContext('2d'),CW=canvas.width,CH=canvas.height,img=cx.getImageData(0,0,CW,CH).data;
+  const S=ic.S,L=ic.L,out=[];edgeCut=false;
+  const read=(x0,y0,x1,y1)=>{ /* crop in canvas pixels -> class */
+    const X0=Math.max(0,Math.floor(x0)),Y0=Math.max(0,Math.floor(y0)),X1=Math.min(CW,Math.ceil(x1)),Y1=Math.min(CH,Math.ceil(y1)),w=X1-X0,h=Y1-Y0;
+    if(w<2||h<2)return null;const g=new Float32Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((Y0+y)*CW+X0+x)*4;g[y*w+x]=img[i]*.3+img[i+1]*.59+img[i+2]*.11;}
+    const v=DigitNet.glyph(g,w,h);return v?DigitNet.classify(v):null;};
+  for(const ln of lines){
+    /* marks that overlap side by side are one glyph (a 5's flag, a vowel above a letter) */
+    const g=[];ln.b.slice().sort((a,b)=>a[0]-b[0]).forEach(b=>{const l=g[g.length-1];
+      if(l){const ov=Math.min(l[2],b[2])-Math.max(l[0],b[0]),mw=Math.min(l[2]-l[0],b[2]-b[0])+1;if(ov>mw*.5){l[0]=Math.min(l[0],b[0]);l[1]=Math.min(l[1],b[1]);l[2]=Math.max(l[2],b[2]);l[3]=Math.max(l[3],b[3]);return;}}
+      g.push(b.slice());});
+    const bottom=Math.max(...g.map(b=>b[3])),pad=Math.max(1,L*.08);
+    const items=[];let unsure=false;
+    for(const b of g){
+      const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;
+      if(bh<L*.45){if(bh<L*.4&&bw<L*.45&&bottom-b[3]<L*.3)items.push({t:'.',x0:b[0],x1:b[2]});continue;}
+      const crop=(a0,a1)=>read((a0-pad)/S,(b[1]-pad)/S,(a1+pad)/S,(b[3]+pad)/S);
+      let r=crop(b[0],b[2]+1);if(!r)continue;
+      if(r.d===10&&bw>bh*1.05){ /* maybe digits touching each other: try cutting into equal parts */
+        const k=Math.max(2,Math.round(bw/(bh*.62))),parts=[];let ok=true;
+        for(let i=0;i<k;i++){const q=crop(b[0]+bw*i/k,b[0]+bw*(i+1)/k);if(!q||q.d===10||q.p<.8){ok=false;break;}parts.push(q.d);}
+        if(ok){items.push({t:parts.join(''),x0:b[0],x1:b[2]});continue;}
+      }
+      if(r.d!==10&&r.p<.6)unsure=true;
+      items.push({t:r.d===10?'x':String(r.d),x0:b[0],x1:b[2],p:r.p});
+    }
+    let t='',maxGap=0,prev=null;const ws=items.filter(i=>i.t!=='.').map(i=>i.x1-i.x0+1).sort((a,b)=>a-b),wd=ws[ws.length>>1]||L*.6;
+    for(const it of items){if(prev){const gap=it.x0-prev.x1;if(gap>maxGap&&/\d/.test(prev.t)&&/\d/.test(it.t))maxGap=gap;if(gap>L*.35)t+=' ';}t+=it.t;prev=it;}
+    /* a short last group ('680,0' / '680 0'): the rest of the number is cut off or blurred: wait for a better frame */
+    if(auto&&/\d\s*[.]?\s+\d{1,2}(?!\d)|\d[.]\d(?!\d)/.test(t.replace(/x/g,' | '))){t='';edgeCut=true;}
+    t=t.replace(/x+/g,' x ').replace(/(^|[^\d])\.|\.(?!\d)/g,'$1 ');
+    const wide=maxGap>Math.max(1.6*wd,L*1.1);
+    t=joinGroups(t,!wide);
+    if(wide&&/^[\s\d.,]+$/.test(t))t=t.replace(/\s+/g,' ; ');
+    if(/x/.test(t))t=t.replace(/(^|[^\d.,])\d{1,2}(?![\d.,])/g,'$1 '); /* 1-2 digits among letters: usually a letter read as a digit */
+    if(unsure&&/\d/.test(t))t='';   /* a digit the reader is not sure of: wait for a clearer frame */
+    if(auto&&/\d/.test(t)){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
+      if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<L*.35:e[0]-X1<L*.35))){t='';edgeCut=true;}}
+    out.push(t.trim());
+  }
+  return out.join('\n');
+}
 async function ocr(w,canvas,retry,auto){
   invertIfDark(canvas);noSpaceGroups=false;edgeCut=false;
   const ic=inkCrop(canvas);
@@ -492,8 +543,11 @@ async function handleFile(f,fromAuto){
   $('shoot').disabled=true;
   try{
     if(!fromAuto)status('កំពុងអានលេខពីរូប... សូមរង់ចាំបន្តិច');
-    const w=await getWorker();
-    const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto,fromAuto);
+    const cv=f instanceof Blob?prep(img,false):img;
+    let txt=cnnRead(cv,fromAuto);
+    if(txt&&extract(txt).length){$('raw').textContent='អានឃើញ៖ '+txt.replace(/\s+/g,' ').slice(0,120);cnnMiss=0;}
+    else if(fromAuto&&txt!==null&&(++cnnMiss%4)){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return 0;}  /* the old reader only every 4th frame: it is slow */
+    else{const w=await getWorker();txt=await ocr(w,cv,!fromAuto,fromAuto);}
     let nums=extract(txt);
     if(fromAuto&&!/^\s*[0-9០-៩]\s*$/.test(txt))nums=nums.filter(n=>n.v>=10); /* a lone digit among letters is usually a misread letter */
     if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
