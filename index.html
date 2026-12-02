@@ -157,7 +157,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៧) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៨) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -235,7 +235,7 @@ $('khmerOut').onchange=e=>{khmer=e.target.checked;try{localStorage.setItem('scan
 let stream=null;
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('live').hidden=true;clearInterval(loopT);loopT=null;}
 /* auto scan: capture when the view is steady and differs from the last scanned view */
-let loopT=null,busy=false,prevSig=null,lastSig=null,steady=0,lastNums='',lastAt=0;
+let lockSig=null,loopT=null,busy=false,prevSig=null,lastSig=null,steady=0,lastNums='',lastAt=0;
 const SW=48,SH=36,SN=SW*SH;const sc=document.createElement('canvas');sc.width=SW;sc.height=SH;const sx=sc.getContext('2d',{willReadFrequently:true});
 function sig(){const v=$('video');if(!v.videoWidth)return null;const [fx,fy,fw,fh]=frameRect(v);sx.drawImage(v,fx,fy,fw,fh,0,0,SW,SH);const d=sx.getImageData(0,0,SW,SH).data;const g=new Float32Array(SN);let m=0;for(let i=0;i<SN;i++){g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);m+=g[i]}m/=SN;let vr=0;for(let i=0;i<SN;i++){g[i]-=m;vr+=g[i]*g[i]}g.var=vr/SN;return g;}
 /* 0 = identical view, 1 = unrelated view (1 - correlation) */
@@ -245,6 +245,7 @@ function tick(){
   if(!stream||busy||!$('autoScan').checked)return;
   const g=sig();if(!g)return;
   const motion=diff(g,prevSig);prevSig=g;
+  if(lockSig&&(motion>0.35||diff(g,lockSig)>0.25))lockSig=null; /* the camera moved to something new */
   if(motion>0.35){steady=0;pill('កាន់ឱ្យនឹង...');return;}
   steady++;if(steady<2)return;
   grab(true);
@@ -273,7 +274,9 @@ $('closeCam').onclick=stopCam;
 $('shoot').onclick=()=>{if(!busy){grab(false);}};
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f)handleFile(f);});
 
-let worker=null,ready=null,altW=false,pendKey='';
+let recent=[],worker=null,ready=null,altW=false,pendKey='';
+let engReady=null;
+function getEng(){if(!engReady)engReady=Tesseract.createWorker('eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang'}).catch(e=>{engReady=null;throw e;});return engReady;}
 function getWorker(){
   if(!ready){
     if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
@@ -339,31 +342,41 @@ function inkCrop(src){
  const t=document.createElement('canvas');t.width=W;t.height=H;const tx=t.getContext('2d');tx.drawImage(src,0,0,W,H);const d=tx.getImageData(0,0,W,H).data;
  const g=new Float32Array(W*H);for(let i=0;i<W*H;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
  // local background = max over a window (separable), ink = clearly darker than it
- const R=12,tmp=new Float32Array(W*H),bg=new Float32Array(W*H);
+ const R=20,tmp=new Float32Array(W*H),bg=new Float32Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=0;for(let k=Math.max(0,x-R);k<=Math.min(W-1,x+R);k+=2)m=Math.max(m,g[y*W+k]);tmp[y*W+x]=m;}
  for(let x=0;x<W;x++)for(let y=0;y<H;y++){let m=0;for(let k=Math.max(0,y-R);k<=Math.min(H-1,y+R);k+=2)m=Math.max(m,tmp[k*W+x]);bg[y*W+x]=m;}
  const ink=new Uint8Array(W*H);for(let i=0;i<W*H;i++)ink[i]=(bg[i]-g[i]>45&&bg[i]>90)?1:0;
  // connected components; keep glyph-sized ones not touching the border
- const lab=new Int32Array(W*H);let n=0;const boxes=[];const q=new Int32Array(W*H);
+ const lab=new Int32Array(W*H);let n=0;let boxes=[];const q=new Int32Array(W*H);
  for(let i=0;i<W*H;i++){if(!ink[i]||lab[i])continue;n++;let h=0,tl=0;q[tl++]=i;lab[i]=n;let x0=W,x1=0,y0=H,y1=0,cnt=0;
   while(h<tl){const j=q[h++];const x=j%W,y=(j/W)|0;cnt++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const k=yy*W+xx;if(ink[k]&&!lab[k]){lab[k]=n;q[tl++]=k;}}}
-  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2)continue;if(bh<4||bh>H*.5||bw>W*.6||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
+  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2)continue;if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
  if(!boxes.length)return null;
- const hs=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);const L=hs[hs.length>>1];
+ let hs=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);let L=hs[hs.length>>1];
+ /* drop stray marks: thin isolated strokes (a ruler line, a screen edge) and specks far smaller than the text */
+ let strays=0;const near=(b,f)=>boxes.some(o=>o!==b&&o[0]-f<=b[2]&&b[0]-f<=o[2]&&o[1]-f<=b[3]&&b[1]-f<=o[3]);
+ boxes=boxes.filter(b=>{const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;if(bh<L*.3&&!near(b,L*.5))return false;if((bw<bh*.12||bw<3)&&bh>L*.3){strays++;return false;}if(bw<bh*.2){const gap=Math.min(...boxes.filter(o=>o!==b&&Math.abs((o[1]+o[3])-(b[1]+b[3]))<L).map(o=>Math.max(o[0]-b[2],b[0]-o[2])),1e9);if(gap>L*.6)return false;}return true;});
+ if(!boxes.length)return null;
+ hs=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);L=hs[hs.length>>1];
  let X0=W,Y0=H,X1=0,Y1=0;boxes.forEach(b=>{X0=Math.min(X0,b[0]);Y0=Math.min(Y0,b[1]);X1=Math.max(X1,b[2]);Y1=Math.max(Y1,b[3]);});
  const lines=Math.max(1,Math.round((Y1-Y0+1)/(L*1.6)));
  const m=L*1.2,sx=(X0-m)/S,sy=(Y0-m)/S,sw=(X1-X0+2*m)/S,sh=(Y1-Y0+2*m)/S;const k=Math.min(5,40/(L/S));
- const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);return {c,lines};}
+ const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);/* copy only the kept marks onto white when a stray line was found next to the digits */
+ if(!strays)cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
+ else{const pd=L*.25;boxes.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw2=(b[2]-b[0]+2*pd)/S,bh2=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw2,bh2,(bx-sx)*k,(by-sy)*k,bw2*k,bh2*k);});}
+ return {c,lines,parts:boxes.length};}
 let lastH=0;
 /* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
 async function ocr(w,canvas,retry){
   invertIfDark(canvas);
   const ic=inkCrop(canvas);
   if(ic){
-    await w.setParameters({tessedit_pageseg_mode:ic.lines<=1?'7':'6'});
+    await w.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6'});
     let r0;try{r0=await w.recognize(ic.c);}finally{await w.setParameters({tessedit_pageseg_mode:'11'});}
-    const t0=r0.data.text||'';
+    let t0=r0.data.text||'';
+    /* Latin digits only? the English model reads those better (e.g. serif 4500) */
+    if((/[0-9]/.test(t0)&&!/[០-៩]/.test(t0))||!/[\u1780-\u17ff]/.test(t0)){try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:ic.parts===1?'10':ic.lines<=1?'7':'6'});const re=await we.recognize(ic.c);if(extract(re.data.text||'').length&&(!extract(t0).length||re.data.confidence>r0.data.confidence))t0=re.data.text;}catch(e){}}
     if(extract(t0).length){const shown=t0.replace(/\s+/g,' ').trim();$('raw').textContent='អានឃើញ៖ '+shown.slice(0,120);lastH=0;return t0;}
   }
   let r=await w.recognize(canvas,{},{text:true,blocks:true});let txt=r.data.text||'';
@@ -398,9 +411,10 @@ async function handleFile(f,fromAuto){
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
     pendKey='';
+    recent=recent.filter(r=>Date.now()-r.at<15000);
     const prev=lastNums?lastNums.split('|'):[];const same=nums.filter(n=>prev.includes(String(n.v))).length;
-    if(fromAuto&&(key===lastNums||same*2>=nums.length)){status('លេខដដែលនេះបានបូករួចហើយ មិនបូកម្ដងទៀតទេ។ ប្ដូរទៅលេខថ្មី។');return -1;}
-    lastNums=key;lastAt=Date.now();
+    if(fromAuto&&(lockSig||key===lastNums||same*2>=nums.length||recent.some(r=>r.key===key))){status('លេខដដែលនេះបានបូករួចហើយ មិនបូកម្ដងទៀតទេ។ ប្ដូរទៅលេខថ្មី។');return -1;}
+    lastNums=key;lastAt=Date.now();if(fromAuto){recent.push({key,at:lastAt});lockSig=sig();}
     $('chips').innerHTML='';$('preview').classList.add('on');
     const auto=fromAuto||$('autoAdd').checked;
     const ids=auto?add(nums.map(n=>n.v),'cam'):nums.map(()=>null);
