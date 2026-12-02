@@ -280,11 +280,13 @@ document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].
 
 let recent=[],worker=null,ready=null,altW=false,pendKey='',pendN=0;
 let engReady=null;
-function getEng(){if(!engReady)engReady=Tesseract.createWorker('eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang'},{classify_enable_learning:'0'}).catch(e=>{engReady=null;throw e;});return engReady;}
+/* inside the Android app the build tool unpacks *.traineddata.gz to plain *.traineddata */
+const IN_APP=location.hostname==='appassets.androidplatform.net';
+function getEng(){if(!engReady)engReady=Tesseract.createWorker('eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',gzip:!IN_APP},{classify_enable_learning:'0'}).catch(e=>{engReady=null;throw e;});return engReady;}
 function getWorker(){
   if(!ready){
     if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
-    ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}},{classify_enable_learning:'0'})
+    ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',gzip:!IN_APP,logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}},{classify_enable_learning:'0'})
       .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'11'});worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
       .catch(e=>{ready=null;throw e;});
   }
