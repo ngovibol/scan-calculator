@@ -96,7 +96,7 @@ li.new{animation:print .5s ease}
 
 <div class="wrap">
   <h1>ម៉ាស៊ីនបូកលេខស្កែន</h1>
-  <p class="sub">ថតរូបលេខដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីអានលេខខ្មែរ (០-៩) និងលេខឡាតាំង (0-9) ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។</p>
+  <p class="sub">ស្កែនឯកសារ ឬវិក្កយបត្រដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីចាប់យកតែ<b>ចំនួនទឹកប្រាក់</b> (លេខដែលមានពាក្យ រៀល ៛ ដុល្លារ ឬ $) ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។</p>
 
   <div class="grid">
     <section class="machine" aria-label="ម៉ាស៊ីនគិតលេខ">
@@ -156,7 +156,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៣) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៤) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -275,18 +275,27 @@ function getWorker(){
   if(!ready){
     if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
     ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}})
-      .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789០១២៣៤៥៦៧៨៩.,'});worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
+      .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'11'});worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
       .catch(e=>{ready=null;throw e;});
   }
   return ready;
 }
 getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវិធីអានលេខបានទេ សូមពិនិត្យអ៊ីនធឺណិត ហើយបើកទំព័រម្ដងទៀត។',true));
 
+/* Money amounts only: a number written right before រៀល / ៛ / ដុល្លារ / $ / USD (or right after $ / ៛).
+   Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
+const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
 function extract(text){
-  const t=toLatin(text).replace(/[Oo]/g,'0').replace(/[lI|]/g,'1');
-  const toks=t.match(/-?\d[\d.,]*/g)||[];
-  return toks.map(tok=>{const clean=tok.replace(/[.,]+$/,'');return {t:clean,v:parseNum(clean)};})
-    .filter(o=>isFinite(o.v)&&o.t.replace(/\D/g,'').length<=12);
+  const t=toLatin(text).replace(/​/g,'');
+  const re=/\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
+  const out=[];let m;
+  while((m=re.exec(t))){
+    const after=t.slice(m.index+m[0].length,m.index+m[0].length+10),before=t.slice(Math.max(0,m.index-5),m.index);
+    if(!CUR_AFTER.test(after)&&!CUR_BEFORE.test(before))continue;
+    const v=parseNum(m[0].replace(/[  ]/g,''));
+    if(isFinite(v)&&v>0)out.push({t:m[0],v});
+  }
+  return out;
 }
 function frameRect(v){
   const w=v.videoWidth,h=v.videoHeight,ew=v.clientWidth||w,eh=v.clientHeight||h,sc=Math.max(ew/w,eh/h);
@@ -341,8 +350,8 @@ async function handleFile(f,fromAuto){
     if(!fromAuto)status('កំពុងអានលេខពីរូប... សូមរង់ចាំបន្តិច');
     const w=await getWorker();
     const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto);
-    let nums=extract(txt);if(fromAuto)nums=nums.filter(n=>n.t.replace(/\D/g,'').length>=2);
-    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
+    let nums=extract(txt);
+    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញចំនួនទឹកប្រាក់';status('រកមិនឃើញចំនួនទឹកប្រាក់ (លេខដែលមាន រៀល ៛ ដុល្លារ ឬ $) ក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
     pendKey='';
