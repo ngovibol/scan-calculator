@@ -96,7 +96,7 @@ li.new{animation:print .5s ease}
 
 <div class="wrap">
   <h1>ម៉ាស៊ីនបូកលេខស្កែន</h1>
-  <p class="sub">ស្កែនឯកសារ ឬវិក្កយបត្រដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីចាប់យកតែ<b>ចំនួនទឹកប្រាក់</b> (លេខដែលមានពាក្យ រៀល ៛ ដុល្លារ ឬ $) ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។</p>
+  <p class="sub">ស្កែនឯកសារ ឬវិក្កយបត្រដោយកាមេរ៉ាទូរសព្ទ កម្មវិធីចាប់យក<b>ចំនួនទឹកប្រាក់</b> ហើយបូកឱ្យដោយស្វ័យប្រវត្តិ។ បើមានពាក្យ រៀល ៛ ដុល្លារ ឬ $ វាយកតែលេខទាំងនោះ បើគ្មាន វាយកលេខដែលមានចាប់ពី ៣ ខ្ទង់ឡើងទៅ (មិនយកឆ្នាំ លេខទី ឬលេខលិខិតទេ)។</p>
 
   <div class="grid">
     <section class="machine" aria-label="ម៉ាស៊ីនគិតលេខ">
@@ -156,7 +156,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ៤) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ៥) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -285,17 +285,27 @@ getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវ�
 /* Money amounts only: a number written right before រៀល / ៛ / ដុល្លារ / $ / USD (or right after $ / ៛).
    Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
 const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
+const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
 function extract(text){
   const t=toLatin(text).replace(/​/g,'');
   const re=/\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
-  const out=[];let m;
+  const money=[],plain=[];let m;
   while((m=re.exec(t))){
-    const after=t.slice(m.index+m[0].length,m.index+m[0].length+10),before=t.slice(Math.max(0,m.index-5),m.index);
-    if(!CUR_AFTER.test(after)&&!CUR_BEFORE.test(before))continue;
+    const after=t.slice(m.index+m[0].length,m.index+m[0].length+10),before=t.slice(Math.max(0,m.index-12),m.index);
     const v=parseNum(m[0].replace(/[  ]/g,''));
-    if(isFinite(v)&&v>0)out.push({t:m[0],v});
+    if(!isFinite(v)||v<=0)continue;
+    if(CUR_AFTER.test(after)||CUR_BEFORE.test(before)){money.push({t:m[0],v});continue;}
+    /* no currency word: keep numbers that look like amounts */
+    const digits=m[0].replace(/\D/g,'');
+    if(SKIP_BEFORE.test(before))continue;                       // years, item / chapter / letter numbers, dates
+    if(/^20[1-4]\d$/.test(digits))continue;                      // a bare recent year (2010-2049)
+    if(/^0\d{7,9}$/.test(digits)||digits.length>12)continue;     // phone numbers, ids
+    if(/[\/\-]\s*$/.test(before)||/^\s*[\/\-]\d/.test(after))continue; // dates like 02/12/2026
+    if(digits.length<3)continue;                                 // stray 1-2 digit numbers (list numbers, page numbers)
+    plain.push({t:m[0],v});
   }
-  return out;
+  /* amounts with a currency win; otherwise use the plain numbers */
+  return money.length?money:plain;
 }
 function frameRect(v){
   const w=v.videoWidth,h=v.videoHeight,ew=v.clientWidth||w,eh=v.clientHeight||h,sc=Math.max(ew/w,eh/h);
@@ -351,7 +361,7 @@ async function handleFile(f,fromAuto){
     const w=await getWorker();
     const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto);
     let nums=extract(txt);
-    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញចំនួនទឹកប្រាក់';status('រកមិនឃើញចំនួនទឹកប្រាក់ (លេខដែលមាន រៀល ៛ ដុល្លារ ឬ $) ក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
+    if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញចំនួនទឹកប្រាក់';status('រកមិនឃើញចំនួនទឹកប្រាក់ក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto&&key!==pendKey){pendKey=key;return -2;}
     pendKey='';
