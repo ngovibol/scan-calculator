@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#22262c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>ម៉ាស៊ីនបូកលេខស្កែន</title>
 <style>
 @font-face{font-family:"Kantumruy Pro";src:url(vendor/kantumruy-pro-khmer-400-normal.woff2) format("woff2");font-weight:400 500;unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC}
@@ -157,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៣) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៤) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -247,16 +250,17 @@ function tick(){
   const motion=diff(g,prevSig);prevSig=g;
   if(lockSig&&(motion>0.35||diff(g,lockSig)>0.25))lockSig=null; /* the camera moved to something new */
   if(motion>0.35){steady=0;pill('កាន់ឱ្យនឹង...');return;}
-  steady++;if(steady<2)return;
+  steady++;if(steady<1)return;
+  if(lockSig){pill('បានបូករួច · ប្ដូរទៅលេខថ្មី','done');return;} /* already added: wait for a new view, skip reading */
   grab(true);
 }
 function grab(auto){
   const v=$('video');if(!v.videoWidth){status('កាមេរ៉ាមិនទាន់រួចរាល់ សូមរង់ចាំបន្តិច។',true);return;}
   const c=prep(v,true);
   busy=true;pill(worker?'កំពុងអាន...':'កំពុងរៀបចំ...','reading');
-  handleFile(c,auto).then(n=>{busy=false;steady=0;
+  handleFile(c,auto).then(n=>{busy=false;if(n!==-2)steady=0;
     
-    pill(n===0&&lastH&&lastH<16?'ដាក់ទូរសព្ទឱ្យជិតលេខជាងនេះ':n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
+    pill(n===0&&edgeCut?'លេខជាប់គែម · ដកទូរសព្ទថយក្រោយបន្តិច':n===0&&lastH&&lastH<16?'ដាក់ទូរសព្ទឱ្យជិតលេខជាងនេះ':n===-2?'កំពុងផ្ទៀងផ្ទាត់...':n>0?'បានបូក ✓ ប្ដូរទៅលេខថ្មី':n===-1?'បានបូករួច · ប្ដូរទៅលេខថ្មី':(auto?'តម្រង់ទៅលេខ':'រកមិនឃើញលេខ'),n>0?'done':'');});
 }
 function openPicker(id){try{$(id).click();}catch(e){status('ទូរសព្ទនេះមិនអនុញ្ញាតឱ្យបើកកាមេរ៉ាពីទំព័រនេះទេ។ សូមបើកតំណក្នុង Chrome ឬ Safari ។',true);}}
 $('photoBtn').onclick=()=>openPicker('cam');
@@ -266,7 +270,7 @@ $('scanBtn').onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){status('កំពុងបើកកាមេរ៉ាទូរសព្ទ...');openPicker('cam');return;}
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
-    $('video').srcObject=stream;$('live').hidden=false;await $('video').play().catch(()=>{});lastSig=null;prevSig=null;steady=0;clearInterval(loopT);loopT=setInterval(tick,350);
+    $('video').srcObject=stream;$('live').hidden=false;await $('video').play().catch(()=>{});lastSig=null;prevSig=null;steady=0;clearInterval(loopT);loopT=setInterval(tick,200);
     status('តម្រង់កាមេរ៉ាទៅលេខ ហើយកាន់ឱ្យនឹង កម្មវិធីនឹងអាន និងបូកដោយស្វ័យប្រវត្តិ។ ប្ដូរទៅក្រដាស/លេខថ្មី ដើម្បីបូកបន្ត។');
   }catch(e){stream=null;status('មិនអាចបើកកាមេរ៉ាផ្ទាល់បានទេ ('+(e&&e.name||e)+')។ សូមអនុញ្ញាតកាមេរ៉ាក្នុង Chrome ឬប្រើប៊ូតុង «ថតរូប»។',true);}
 };
@@ -276,11 +280,11 @@ document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].
 
 let recent=[],worker=null,ready=null,altW=false,pendKey='',pendN=0;
 let engReady=null;
-function getEng(){if(!engReady)engReady=Tesseract.createWorker('eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang'}).catch(e=>{engReady=null;throw e;});return engReady;}
+function getEng(){if(!engReady)engReady=Tesseract.createWorker('eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang'},{classify_enable_learning:'0'}).catch(e=>{engReady=null;throw e;});return engReady;}
 function getWorker(){
   if(!ready){
     if(!window.Tesseract){return Promise.reject(new Error('no-tesseract'));}
-    ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}})
+    ready=Tesseract.createWorker('khm',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',logger:m=>{if(m.status==='loading language traineddata'&&!worker)status('កំពុងរៀបចំកម្មវិធីអានលេខ... '+Math.round((m.progress||0)*100)+'%');}},{classify_enable_learning:'0'})
       .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'11'});worker=w;status('រួចរាល់! ចុចប៊ូតុងទឹកក្រូច ដើម្បីស្កែន។');return w;})
       .catch(e=>{ready=null;throw e;});
   }
@@ -292,7 +296,7 @@ getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវ�
    Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
 const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
 const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
-let noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
+let edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
 function extract(text){
   const t=toLatin(text).replace(/\u200b/g,'');
   const re=noSpaceGroups?/\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g:/\d{1,3}(?:[ \u00a0,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
@@ -348,11 +352,11 @@ function inkCrop(src){
  for(let x=0;x<W;x++)for(let y=0;y<H;y++){let m=0;for(let k=Math.max(0,y-R);k<=Math.min(H-1,y+R);k+=2)m=Math.max(m,tmp[k*W+x]);bg[y*W+x]=m;}
  const ink=new Uint8Array(W*H);for(let i=0;i<W*H;i++)ink[i]=(bg[i]-g[i]>45&&bg[i]>90)?1:0;
  // connected components; keep glyph-sized ones not touching the border
- const lab=new Int32Array(W*H);let n=0;let boxes=[];const q=new Int32Array(W*H);
+ const lab=new Int32Array(W*H);let n=0;let boxes=[],edges=[];const q=new Int32Array(W*H);
  for(let i=0;i<W*H;i++){if(!ink[i]||lab[i])continue;n++;let h=0,tl=0;q[tl++]=i;lab[i]=n;let x0=W,x1=0,y0=H,y1=0,cnt=0;
   while(h<tl){const j=q[h++];const x=j%W,y=(j/W)|0;cnt++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const k=yy*W+xx;if(ink[k]&&!lab[k]){lab[k]=n;q[tl++]=k;}}}
-  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2)continue;if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
+  const bw=x1-x0+1,bh=y1-y0+1;if(x0<=1||y0<=1||x1>=W-2||y1>=H-2){if((x0<=1||x1>=W-2)&&y0>1&&y1<H-2&&y1-y0>=4&&cnt>=6)edges.push([x0,y0,x1,y1]);continue;}if(bh<4||bh>H*.95||bw>W*.9||cnt<6)continue;if(bw>bh*8||bh>bw*8)continue;boxes.push([x0,y0,x1,y1]);}
  if(!boxes.length)return null;
  /* text height: median of the bigger marks (paper texture makes many tiny specks) */
  const textH=()=>{const h=boxes.map(b=>b[3]-b[1]+1).sort((a,b)=>a-b);const top=h[Math.floor(h.length*.9)]||h[h.length-1];const big=h.filter(v=>v>=top*.35);return big[big.length>>1];};
@@ -369,7 +373,7 @@ function inkCrop(src){
  if(!strays)cx.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
  else{const pd=L*.25;boxes.forEach(b=>{const bx=(b[0]-pd)/S,by=(b[1]-pd)/S,bw2=(b[2]-b[0]+2*pd)/S,bh2=(b[3]-b[1]+2*pd)/S;cx.drawImage(src,bx,by,bw2,bh2,(bx-sx)*k,(by-sy)*k,bw2*k,bh2*k);});}
  const xs=boxes.slice().sort((a,b)=>a[0]-b[0]);let maxGap=0;for(let i=1;i<xs.length;i++)maxGap=Math.max(maxGap,xs[i][0]-Math.max(...xs.slice(0,i).map(b=>b[2])));
- return {boxes,S,L,c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
+ return {boxes,edges,S,L,c,lines,parts:boxes.length,oneWord:lines<=1&&maxGap<L*.45,wideGap:lines<=1&&maxGap>1.2*xs.map(b=>b[2]-b[0]+1).sort((a,b)=>a-b)[xs.length>>1],glyph:boxes.length===1&&(boxes[0][2]-boxes[0][0])<(boxes[0][3]-boxes[0][1])*.8};}
 let lastH=0;
 /* Tesseract reads best when digits are ~52px tall: read once, measure, rescale and read again if needed */
 /* on a single short line, the English model often returns l / I / | for 1 and O for 0 */
@@ -410,7 +414,7 @@ async function readLine(w,lc){
   if((/[0-9]/.test(t)&&!/[០-៩]/.test(t))||!/[\u1780-\u17ff]/.test(t)){
     try{const we=await getEng();await we.setParameters({tessedit_pageseg_mode:lc.glyph?'10':'7',tessedit_char_whitelist:lc.glyph?'0123456789':''});
       const re=await we.recognize(lc.c);const te=fixLatin(re.data.text||'');
-      if(extract(te).length&&re.data.confidence>=50&&(!extract(t).length||re.data.confidence>conf))t=te;
+      if(extract(te).length&&re.data.confidence>=(/[0-9០-៩]/.test(t)?50:70)&&(!extract(t).length||re.data.confidence>conf))t=te;
       else if(!/[\u1780-\u17ff]/.test(t)&&conf<60)t=''; /* Latin-looking junk from a decorative Khmer font */}catch(e){}
   }
   t=t.replace(/\n/g,' ').trim();
@@ -420,12 +424,18 @@ async function readLine(w,lc){
   return t;
 }
 async function ocr(w,canvas,retry,auto){
-  invertIfDark(canvas);noSpaceGroups=false;
+  invertIfDark(canvas);noSpaceGroups=false;edgeCut=false;
   const ic=inkCrop(canvas);
   if(ic){
     const lines=toLines(ic.boxes,ic.L).slice(0,8);
     const out=[];
-    try{for(const ln of lines)out.push(await readLine(w,lineCanvas(canvas,ln.b,ic.S,ic.L)));}
+    try{for(const ln of lines){let t=await readLine(w,lineCanvas(canvas,ln.b,ic.S,ic.L));
+      /* a number that starts or ends right at the edge of the strip may go on past it ('1 500 000' read as 500 000): skip it */
+      if(auto){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
+        /* a mark cut by the left/right edge of the strip, sitting close to the number: the number goes on past the edge */
+        const cut=ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<ic.L*.35:e[0]-X1<ic.L*.35));
+        if(cut&&/[0-9០-៩]/.test(t)){t='';edgeCut=true;}}
+      out.push(t);}}
     finally{await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});}
     const t0=out.join("\n");
     if(extract(t0).length){$('raw').textContent='អានឃើញ៖ '+t0.replace(/\s+/g,' ').slice(0,120);lastH=0;return t0;}
@@ -460,6 +470,7 @@ async function handleFile(f,fromAuto){
     const w=await getWorker();
     const txt=await ocr(w,f instanceof Blob?prep(img,false):img,!fromAuto,fromAuto);
     let nums=extract(txt);
+    if(fromAuto&&!/^\s*[0-9០-៩]\s*$/.test(txt))nums=nums.filter(n=>n.v>=10); /* a lone digit among letters is usually a misread letter */
     if(!nums.length){pendKey='';if(!fromAuto){$('pvText').textContent='រកមិនឃើញលេខ';status('រកមិនឃើញលេខក្នុងរូបនេះទេ។ សូមថតឱ្យជិត និងច្បាស់ជាងនេះ។',true);}return 0;}
     const key=nums.map(n=>n.v).join('|');
     if(fromAuto){if(key!==pendKey){pendKey=key;pendN=1;return -2;}if(++pendN<2)return -2;}
