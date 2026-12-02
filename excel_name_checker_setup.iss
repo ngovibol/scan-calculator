@@ -2,11 +2,12 @@
 #define AppVersion "1.0.0"
 
 [Setup]
-AppId={{4AF69925-01F6-43EE-85B8-8E364B87EDB7}
+AppId={{C79E84D8-26C3-4A89-BC6F-BEF438E92573}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Excel Name Checker
 DefaultDirName={autopf}\Excel Name Checker
+UsePreviousAppDir=no
 DefaultGroupName=Excel Name Checker
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
