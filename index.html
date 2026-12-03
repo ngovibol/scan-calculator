@@ -160,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៧) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៨) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -488,26 +488,28 @@ function cnnRead1(canvas,auto,dim){
         if(ok){items.push({t:parts.join(''),x0:b[0],x1:b[2]});continue;}
       }
       if(r.d!==10&&r.p<.6)unsure=true;
-      items.push({t:r.d===10?'x':String(r.d),x0:b[0],x1:b[2],p:r.p,full:bh>L*.75});
+      items.push({t:r.d===10?(bw<L*.3?'i':'x'):String(r.d),x0:b[0],x1:b[2],p:r.p,full:bh>L*.75,dp:Math.max(...Array.from(r.probs).slice(0,10))});
     }
     /* a non-digit mark squeezed between digits: a digit broken apart (shadow, faint ink): don't trust the line */
     for(let i=1;i+1<items.length;i++){const a=items[i-1],m=items[i],c=items[i+1];
-      if(m.t==='x'&&/\d/.test(a.t)&&/\d/.test(c.t)&&m.x0-a.x1<L*.6&&c.x0-m.x1<L*.6)unsure=true;}
+      if(/[xi]/.test(m.t)&&/\d/.test(a.t)&&/\d/.test(c.t)&&m.x0-a.x1<L*.6&&c.x0-m.x1<L*.6)unsure=true;}
     /* a doubtful full-height mark right next to a digit: maybe a digit itself */
-    if(auto)items.forEach((m,i)=>{if(m.t!=='x'||m.p>=.9||!m.full)return;const a=items[i-1],c=items[i+1];
+    if(auto)items.forEach((m,i)=>{if(!/[xi]/.test(m.t)||m.p>=.9||!m.full||m.dp<.15)return;const a=items[i-1],c=items[i+1];
       if((a&&/\d/.test(a.t)&&m.x0-a.x1<L*.6)||(c&&/\d/.test(c.t)&&c.x0-m.x1<L*.6))unsure=true;});
     let t='',maxGap=0,prev=null;const ws=items.filter(i=>i.t!=='.').map(i=>i.x1-i.x0+1).sort((a,b)=>a-b),wd=ws[ws.length>>1]||L*.6;
     for(const it of items){if(prev){const gap=it.x0-prev.x1;if(gap>maxGap&&/\d/.test(prev.t)&&/\d/.test(it.t))maxGap=gap;if(gap>L*.35)t+=' ';}t+=it.t;prev=it;}
     /* a lone mark after a full number ('2 000 000 7') is the hand-written ៛ sign, not a digit */
-    t=t.replace(/(\d{3})\s+\d(?=\s*(x|$))/g,'$1 ');
+    t=t.replace(/(\d{3})\s+\d(?=\s*([xi]|$))/g,'$1 ');
     /* a short last group ('680,0' / '680 0'): the rest of the number is cut off or blurred: wait for a better frame */
-    if(auto&&/\d\s*[.]?\s+\d{1,2}(?!\d)|\d[.]\d(?!\d)/.test(t.replace(/x/g,' | '))){t='';edgeCut=true;}
+    {const lastD=items.filter(i=>/\d/.test(i.t)).pop();
+     if(auto&&lastD&&CW*S-lastD.x1<L*1.2&&/\d\s*[.]?\s+\d{1,2}\s*$|\d[.]\d\s*$/.test(t.replace(/[xi].*$/,''))){t='';edgeCut=true;}}
     t=t.replace(/x+/g,' x ').replace(/(^|[^\d])\.|\.(?!\d)/g,'$1 ');
     const wide=maxGap>Math.max(1.6*wd,L*1.1);
     t=joinGroups(t,!wide);
     if(wide&&/^[\s\d.,]+$/.test(t))t=t.replace(/\s+/g,' ; ');
     if(auto&&/\d{4,}\.\d{1,2}(?!\d)/.test(t))unsure=true; /* '6000.00' from a broken 0 */
-    if(auto&&/\d{3}/.test(t)&&/(^|[^\d.,])\d{1,2}(?![\d.,])/.test(t.replace(/(\d{3})\s+\d(?=\s*(x|$))/g,'$1 ')))unsure=true; /* live: a long number plus stray digits = a broken read */
+    if(auto&&/\d{3}(\s+i?\s*|\s*i\s*)\d{1,2}(?![\d.,])|(^|[^\d.,])\d{1,2}(\s+i?\s*|\s*i\s*)\d{3}/.test(joinGroups(t.replace(/(\d{3})\s+\d(?=\s*([xi]|$))/g,'$1 '),true).replace(/\./g,' ')))unsure=true; /* live: a long number with a 1-2 digit scrap right beside it = a broken read */
+    t=t.replace(/i/g,'x');
     if(/x/.test(t))t=t.replace(/(^|[^\d.,])\d{1,2}(?![\d.,])/g,'$1 '); /* 1-2 digits among letters: usually a letter read as a digit */
     if(unsure&&/\d/.test(t))t='';   /* a digit the reader is not sure of: wait for a clearer frame */
     if(auto&&/\d/.test(t)){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
