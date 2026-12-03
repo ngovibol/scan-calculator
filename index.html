@@ -160,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៨) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ១៩) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -314,7 +314,7 @@ getWorker().catch(()=>status('មិនអាចរៀបចំកម្មវ�
    Thousands may be grouped with spaces, commas or dots: ៣ ៥៧០ ០០០ រៀល, 12,500៛, $25.50 */
 const CUR_AFTER=/^\s*(រៀល|រ\.|៛|ដុល្លារ|ដុល្លា|\$|usd|riel|khr)/i, CUR_BEFORE=/(\$|៛|usd|khr)\s*$/i;
 const SKIP_BEFORE=/(ឆ្នាំ|ទី|លេខ|ជំពូក|កម្មវិធី|មាត្រា|ខែ|ថ្ងៃ|ម៉ោង|ទូរស័ព្ទ|ទូរសព្ទ|tel|no\.?|#)\s*[:៖]?\s*$/i;
-let cnnMiss=0,edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
+let seenRaw='',cnnMiss=0,edgeCut=false,noSpaceGroups=false; /* set when the marks on one line are clearly apart: '250  300' is two numbers */
 function extract(text){
   let t=toLatin(text).replace(/\u200b/g,'');
   /* '140.0007': a digit glued after a full thousands group is a hand-written ៛ read as a digit */
@@ -461,7 +461,7 @@ function cnnRead1(canvas,auto,dim){
   const ic=inkCrop(canvas,dim);if(!ic)return '';
   const lines=toLines(ic.boxes,ic.L).slice(0,auto?6:60);
   const cx=canvas.getContext('2d'),CW=canvas.width,CH=canvas.height,img=cx.getImageData(0,0,CW,CH).data;
-  const S=ic.S,L=ic.L,out=[];edgeCut=false;
+  const S=ic.S,L=ic.L,out=[];edgeCut=false;seenRaw='';
   const lab=ic.lab,LW=ic.LW,LH=lab.length/LW;
   const read=(x0,y0,x1,y1,ids)=>{ /* crop in canvas pixels -> class; ink of neighbouring marks is blanked out */
     const X0=Math.max(0,Math.floor(x0)),Y0=Math.max(0,Math.floor(y0)),X1=Math.min(CW,Math.ceil(x1)),Y1=Math.min(CH,Math.ceil(y1)),w=X1-X0,h=Y1-Y0;
@@ -511,6 +511,7 @@ function cnnRead1(canvas,auto,dim){
     if(auto&&/\d{3}(\s+i?\s*|\s*i\s*)\d{1,2}(?![\d.,])|(^|[^\d.,])\d{1,2}(\s+i?\s*|\s*i\s*)\d{3}/.test(joinGroups(t.replace(/(\d{3})\s+\d(?=\s*([xi]|$))/g,'$1 '),true).replace(/\./g,' ')))unsure=true; /* live: a long number with a 1-2 digit scrap right beside it = a broken read */
     t=t.replace(/i/g,'x');
     if(/x/.test(t))t=t.replace(/(^|[^\d.,])\d{1,2}(?![\d.,])/g,'$1 '); /* 1-2 digits among letters: usually a letter read as a digit */
+    if(/\d/.test(t))seenRaw=(seenRaw?seenRaw+' ':'')+t.replace(/x/g,'').replace(/\s+/g,' ').trim()+(unsure?'?':'');
     if(unsure&&/\d/.test(t))t='';   /* a digit the reader is not sure of: wait for a clearer frame */
     if(auto&&/\d/.test(t)){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
       if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<L*1.0:e[0]-X1<L*.35))){t='';edgeCut=true;}}
@@ -565,7 +566,7 @@ async function handleFile(f,fromAuto){
     const cv=f instanceof Blob?prep(img,false):img;
     let txt=cnnRead(cv,fromAuto);
     if(txt&&extract(txt).length){$('raw').textContent='អានឃើញ៖ '+txt.replace(/\s+/g,' ').slice(0,120);cnnMiss=0;}
-    else if(fromAuto&&txt!==null){$('raw').textContent='អានឃើញ៖ (មិនច្បាស់)';return 0;}  /* live scan: the new reader only (the old one is slow and guesses on hand-writing) */
+    else if(fromAuto&&txt!==null){$('raw').textContent='អានឃើញ៖ '+(seenRaw?seenRaw.slice(0,60)+' (មិនច្បាស់)':'(រកមិនឃើញលេខ)');return 0;}  /* live scan: the new reader only (the old one is slow and guesses on hand-writing) */
     else{const w=await getWorker();txt=await ocr(w,cv,!fromAuto,fromAuto);}
     let nums=extract(txt);
     if(fromAuto&&!/^\s*[0-9០-៩]\s*$/.test(txt))nums=nums.filter(n=>n.v>=10); /* a lone digit among letters is usually a misread letter */
