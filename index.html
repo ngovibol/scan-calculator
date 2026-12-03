@@ -160,7 +160,7 @@ li.new{animation:print .5s ease}
         <div class="empty" id="empty">មិនទាន់មានលេខទេ។ ស្កែន ឬវាយលេខដំបូង។</div>
         <div class="sum"><span>សរុប</span><span id="total2">០</span></div>
       </div>
-      <p class="note">(កំណែ ១៩) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
+      <p class="note">(កំណែ ២០) គន្លឹះ៖ ថតឱ្យជិត ច្បាស់ និងមានពន្លឺល្អ។ បើរូបមានលេខច្រើន កម្មវិធីនឹងបូកទាំងអស់ ហើយអ្នកអាចចុចលេខណាមួយដើម្បីដកវាចេញ។</p>
     </section>
   </div>
 </div>
@@ -243,7 +243,10 @@ let lockSig=null,loopT=null,busy=false,prevSig=null,lastSig=null,steady=0,lastNu
 const SW=48,SH=36,SN=SW*SH;const sc=document.createElement('canvas');sc.width=SW;sc.height=SH;const sx=sc.getContext('2d',{willReadFrequently:true});
 function sig(){const v=$('video');if(!v.videoWidth)return null;const [fx,fy,fw,fh]=frameRect(v);sx.drawImage(v,fx,fy,fw,fh,0,0,SW,SH);const d=sx.getImageData(0,0,SW,SH).data;const g=new Float32Array(SN);let m=0;for(let i=0;i<SN;i++){g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);m+=g[i]}m/=SN;let vr=0;for(let i=0;i<SN;i++){g[i]-=m;vr+=g[i]*g[i]}g.var=vr/SN;return g;}
 /* 0 = identical view, 1 = unrelated view (1 - correlation) */
-const diff=(a,b)=>{if(!a||!b)return 1;let t=0;for(let i=0;i<SN;i++)t+=a[i]*b[i];return 1-t/SN/Math.sqrt((a.var||1)*(b.var||1));};
+const diff=(a,b)=>{if(!a||!b)return 1;
+  /* flat views (plain paper, small print): correlation is mostly camera noise, so compare brightness instead */
+  if(Math.sqrt((a.var||0)*(b.var||0))<20*20){let d=0;for(let i=0;i<SN;i++)d+=Math.abs(a[i]-b[i]);return Math.min(1,d/SN/25);}
+  let t=0;for(let i=0;i<SN;i++)t+=a[i]*b[i];return 1-t/SN/Math.sqrt((a.var||1)*(b.var||1));};
 function pill(t,cls){$('pill').textContent=t;$('live').classList.remove('reading','done');if(cls)$('live').classList.add(cls);}
 function tick(){
   if(!stream||busy||!$('autoScan').checked)return;
@@ -494,7 +497,8 @@ function cnnRead1(canvas,auto,dim){
     for(let i=1;i+1<items.length;i++){const a=items[i-1],m=items[i],c=items[i+1];
       if(/[xi]/.test(m.t)&&/\d/.test(a.t)&&/\d/.test(c.t)&&m.x0-a.x1<L*.6&&c.x0-m.x1<L*.6)unsure=true;}
     /* a doubtful full-height mark right next to a digit: maybe a digit itself */
-    if(auto)items.forEach((m,i)=>{if(!/[xi]/.test(m.t)||m.p>=.9||!m.full||m.dp<.15)return;const a=items[i-1],c=items[i+1];
+    const words=items.filter(i=>i.t==='x'&&i.p>=.9).length; /* printed sentence: many sure letters */
+    if(auto&&words<=1)items.forEach((m,i)=>{if(!/[xi]/.test(m.t)||m.p>=.9||!m.full||m.dp<.15)return;const a=items[i-1],c=items[i+1];
       if((a&&/\d/.test(a.t)&&m.x0-a.x1<L*.6)||(c&&/\d/.test(c.t)&&c.x0-m.x1<L*.6))unsure=true;});
     let t='',maxGap=0,prev=null;const ws=items.filter(i=>i.t!=='.').map(i=>i.x1-i.x0+1).sort((a,b)=>a-b),wd=ws[ws.length>>1]||L*.6;
     for(const it of items){if(prev){const gap=it.x0-prev.x1;if(gap>maxGap&&/\d/.test(prev.t)&&/\d/.test(it.t))maxGap=gap;if(gap>L*.35)t+=' ';}t+=it.t;prev=it;}
@@ -513,8 +517,10 @@ function cnnRead1(canvas,auto,dim){
     if(/x/.test(t))t=t.replace(/(^|[^\d.,])\d{1,2}(?![\d.,])/g,'$1 '); /* 1-2 digits among letters: usually a letter read as a digit */
     if(/\d/.test(t))seenRaw=(seenRaw?seenRaw+' ':'')+t.replace(/x/g,'').replace(/\s+/g,' ').trim()+(unsure?'?':'');
     if(unsure&&/\d/.test(t))t='';   /* a digit the reader is not sure of: wait for a clearer frame */
-    if(auto&&/\d/.test(t)){const X0=Math.min(...ln.b.map(b=>b[0])),X1=Math.max(...ln.b.map(b=>b[2])),cy=(ln.y0+ln.y1)/2;
-      if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<X0?X0-e[2]<L*1.0:e[0]-X1<L*.35))){t='';edgeCut=true;}}
+    if(auto&&/\d/.test(t)){const ds=items.filter(i=>/\d/.test(i.t)),D0=ds[0].x0,D1=ds[ds.length-1].x1,cy=(ln.y0+ln.y1)/2;
+      /* a mark cut by the strip edge close to the digits, with no letter in between: the number may go on past the edge */
+      const between=(a,b)=>items.some(i=>i.x0>=a&&i.x1<=b&&!/\d|\./.test(i.t));
+      if(ic.edges.some(e=>e[1]<cy&&e[3]>cy&&(e[2]<D0?(D0-e[2]<L*1.0&&!between(e[2],D0)):(e[0]>D1&&e[0]-D1<L*.35&&!between(D1,e[0]))))){t='';edgeCut=true;}}
     out.push(t.trim());
   }
   return out.join('\n');
